@@ -21,7 +21,6 @@ export type FactureRelancee = {
   echeance: string;
   statut: "en_attente" | "payee";
   brouillon: boolean;
-  jeton_paiement: string;
   relances_en_pause_jusqu_au: string | null;
   relances_arretees: boolean;
   clients: { nom: string; email: string | null } | null;
@@ -46,7 +45,7 @@ export const COLONNES_RELANCE =
   "id, user_id, facture_id, niveau, statut, prevue_le, contenu, origine_contenu, message_generation, envoyee_le, veille_notifiee_le, created_at";
 
 const COLONNES_FACTURE_RELANCEE =
-  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, statut, brouillon, jeton_paiement, relances_en_pause_jusqu_au, relances_arretees, clients(nom, email)";
+  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, statut, brouillon, relances_en_pause_jusqu_au, relances_arretees, clients(nom, email)";
 
 export type ContexteRelance = {
   relance: Relance;
@@ -105,19 +104,11 @@ export function valeursDepuisBase(facture: FactureRelancee): ValeursRelance {
   };
 }
 
-// Lien de paiement par carte, sauf si l'indépendant l'a désactivé (frais Stripe)
-export function lienPaiement(facture: FactureRelancee, parametres: Parametres): string | null {
-  const appUrl = process.env.APP_URL;
-  if (!parametres.paiement_carte_actif || !appUrl) return null;
-  return `${appUrl}/payer/${facture.jeton_paiement}`;
-}
-
 export function composerRelance({ relance, facture, parametres }: ContexteRelance) {
   return composerEmailRelance({
     niveau: relance.niveau,
     corps: relance.contenu ?? "",
     valeurs: valeursDepuisBase(facture),
-    lienPaiement: lienPaiement(facture, parametres),
     signature: signatureRelances(parametres),
   });
 }

@@ -35,7 +35,12 @@ export async function POST(request: Request, { params }: Contexte) {
     // Seule une facture validée peut changer de statut, et seulement si elle ne l'a pas déjà
     const { data, error } = await supabase
       .from("factures")
-      .update({ statut: corps.statut, payee_le: payee ? new Date().toISOString() : null })
+      .update({
+        statut: corps.statut,
+        payee_le: payee ? new Date().toISOString() : null,
+        // Paiement annulé : le reçu n'est plus considéré comme envoyé (son numéro reste attribué)
+        ...(!payee && { recu_envoye_le: null }),
+      })
       .eq("id", id)
       .eq("brouillon", false)
       .eq("statut", payee ? "en_attente" : "payee")
@@ -48,7 +53,7 @@ export async function POST(request: Request, { params }: Contexte) {
     }
 
     // Une facture payée arrête immédiatement toutes ses relances en attente d'envoi.
-    // Le worker d'envoi revérifie en plus le statut de la facture juste avant d'envoyer.
+    // L'envoi revérifie en plus le statut de la facture juste avant d'envoyer.
     if (payee) {
       const { error: erreurRelances } = await supabase
         .from("relances")

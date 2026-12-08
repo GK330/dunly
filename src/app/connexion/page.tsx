@@ -36,8 +36,7 @@ export default async function Connexion({
           Vos factures payées, <span className="text-mandarine-fonce">sans courir après.</span>
         </h1>
         <p className="mt-3 text-brun">
-          Déposez vos factures : Dunly relance vos clients en retard et vous dit ce que vous
-          pouvez vous verser.
+          Factures, relances des impayés et reçus de paiement.
         </p>
 
         <div className="carte mt-8 p-6">

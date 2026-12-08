@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Dunly",
-  description: "L'outil anti-impayés des indépendants : relances automatiques et suivi des encaissements.",
+  description: "Factures, relances des impayés et reçus de paiement.",
 };
 
 export const viewport: Viewport = {

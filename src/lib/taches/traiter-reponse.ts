@@ -1,4 +1,4 @@
-import * as Sentry from "@sentry/nextjs";
+import "server-only";
 import { classerReponse } from "@/lib/classer-reponse";
 import {
   actionPourCategorie,
@@ -8,23 +8,14 @@ import {
 } from "@/lib/classification";
 import { aujourdhuiParis } from "@/lib/facture";
 import { estReessayable } from "@/lib/ia";
-import { limiteurClassifications, verifierQuota } from "@/lib/limitation";
 import { notifierUtilisateur } from "@/lib/notifications";
-import { NOMBRE_REESSAIS, verifierSignatureQStash } from "@/lib/qstash";
 import { creerClientAdmin } from "@/lib/supabase/admin";
-import { estUuid } from "@/lib/validation";
+import { attendreAvantNouvelleTentative, NOMBRE_TENTATIVES } from "@/lib/taches/reessais";
 
-export const maxDuration = 60;
-
-async function traiter(request: Request) {
-  const { reponseId } = await request.json();
-  const tentative = Number(request.headers.get("Upstash-Retried") ?? "0");
-
-  if (!estUuid(reponseId)) {
-    return Response.json({ resultat: "ignoré" });
-  }
-
-  // Le worker n'a pas d'utilisateur connecté : il utilise le client administrateur
+// Classe la réponse d'un client et applique les actions prévues par le code.
+// Ne lève jamais d'erreur : une réponse restée sans catégorie est reprise par la tournée suivante.
+export async function traiterReponse(reponseId: string): Promise<string> {
+  // Traitement sans utilisateur connecté : client administrateur
   const supabase = creerClientAdmin();
 
   const { data: reponse } = await supabase
@@ -35,37 +26,24 @@ async function traiter(request: Request) {
 
   // Idempotence : une réponse déjà classée ne l'est pas une seconde fois
   if (!reponse || reponse.categorie !== null) {
-    return Response.json({ resultat: "ignoré" });
+    return "ignoré";
   }
 
-  Sentry.setUser({ id: reponse.user_id });
   const facture = reponse.factures as unknown as { numero: string; statut: string } | null;
   const aujourdhui = aujourdhuiParis();
 
   // 1. Classification par l'IA, validée contre la liste fixe des catégories.
-  // Hors quota, aucune IA : la réponse est classée « autre » et l'utilisateur la lira.
+  // IA indisponible après plusieurs tentatives : la réponse est classée « autre », l'utilisateur décidera.
   let classification: Classification = { categorie: "autre", date_promise: null };
-  const quota = await verifierQuota(limiteurClassifications, reponse.user_id);
 
-  if (quota.autorise) {
+  for (let tentative = 1; tentative <= NOMBRE_TENTATIVES; tentative++) {
     try {
-      classification = await classerReponse(nettoyerReponse(reponse.corps), aujourdhui, {
-        id: reponse.id,
-        nom: "classification-reponse",
-        userId: reponse.user_id,
-        metadata: { factureId: reponse.facture_id },
-      });
+      classification = await classerReponse(nettoyerReponse(reponse.corps), aujourdhui);
+      break;
     } catch (erreur) {
-      console.error(`Échec de la classification (tentative ${tentative + 1}) :`, erreur);
-      Sentry.captureException(erreur, {
-        tags: { tache: "classification-reponse", tentative: String(tentative + 1) },
-        extra: { reponseId: reponse.id },
-      });
-
-      if (estReessayable(erreur) && tentative < NOMBRE_REESSAIS) {
-        return Response.json({ resultat: "nouvelle tentative" }, { status: 500 });
-      }
-      // IA indisponible : la réponse reste classée « autre », l'utilisateur décidera
+      console.error(`Échec de la classification (tentative ${tentative}) :`, erreur);
+      if (!estReessayable(erreur) || tentative === NOMBRE_TENTATIVES) break;
+      await attendreAvantNouvelleTentative(tentative);
     }
   }
 
@@ -103,12 +81,7 @@ async function traiter(request: Request) {
       .update({
         categorie: classification.categorie,
         date_promise: classification.date_promise,
-        action_appliquee: [
-          quota.autorise ? null : "Quota de classifications atteint : réponse non analysée par l’IA.",
-          facturePayee ? "Facture déjà payée : aucune action." : action.description,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        action_appliquee: facturePayee ? "Facture déjà payée : aucune action." : action.description,
       })
       .eq("id", reponse.id)
       .is("categorie", null);
@@ -116,8 +89,7 @@ async function traiter(request: Request) {
     if (erreurReponse) throw erreurReponse;
   } catch (erreur) {
     console.error("Application des actions impossible :", erreur);
-    Sentry.captureException(erreur, { tags: { tache: "actions-reponse" } });
-    return Response.json({ resultat: "nouvelle tentative" }, { status: 500 });
+    return "erreur";
   }
 
   // 3. Alerte à l'utilisateur (effet secondaire : un échec ne bloque pas le traitement)
@@ -139,11 +111,8 @@ async function traiter(request: Request) {
       });
     } catch (erreur) {
       console.error("Échec de l'alerte :", erreur);
-      Sentry.captureException(erreur, { level: "warning", tags: { tache: "alerte-reponse" } });
     }
   }
 
-  return Response.json({ resultat: classification.categorie });
+  return classification.categorie;
 }
-
-export const POST = verifierSignatureQStash(traiter);

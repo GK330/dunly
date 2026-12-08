@@ -27,7 +27,7 @@ export const LIBELLES_STATUT_RELANCE: Record<StatutRelance, { libelle: string; c
 export const PHRASE_DEJA_REGLE = "Si vous avez déjà réglé cette facture, merci d’ignorer ce message.";
 
 export const MENTION_PENALITES =
-  "Nous vous rappelons que, conformément à l’article L441-10 du Code de commerce, tout retard de paiement entraîne de plein droit des pénalités de retard ainsi qu’une indemnité forfaitaire pour frais de recouvrement de 40 €.";
+  "Nous vous rappelons que tout retard de paiement peut donner lieu à des pénalités de retard et à la prise en charge des frais de recouvrement.";
 
 // Niveau de relance dû pour un nombre de jours de retard donné (0 : aucune relance)
 export function niveauDu(joursDeRetard: number): NiveauRelance | 0 {
@@ -124,7 +124,7 @@ const NOMBRES = [
   "soixante", "cent", "cents", "mille", "million", "millions",
 ];
 
-const MONNAIES = ["euro", "euros", "eur", "€", "$", "dollar", "dollars"];
+const MONNAIES = ["fcfa", "cfa", "franc", "francs", "xof", "euro", "euros", "eur", "€", "$", "dollar", "dollars"];
 
 function sansAccents(texte: string): string {
   return texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -210,7 +210,7 @@ export function verifierSaisie(corps: string): VerificationSaisie {
     erreurs.push("Une balise est incomplète (accolade isolée) : supprimez-la et insérez-la de nouveau.");
   }
 
-  if (/\d/.test(sansBalises) || /€|\beuros?\b/i.test(sansBalises)) {
+  if (/\d/.test(sansBalises) || /€|\b(euros?|f?cfa|francs?)\b/i.test(sansBalises)) {
     avertissements.push(
       "Un montant, un numéro ou une date tapés à la main ne sont pas vérifiés : préférez les pastilles, toujours exactes."
     );
@@ -219,7 +219,7 @@ export function verifierSaisie(corps: string): VerificationSaisie {
   return { erreurs, avertissements };
 }
 
-// Modèles de texte fixes, utilisés quand l'IA est indisponible, hors quota,
+// Modèles de texte fixes, utilisés quand l'IA est indisponible
 // ou quand son texte ne passe pas la vérification
 export const MODELES_RELANCE: Record<NiveauRelance, string> = {
   1: `Sauf erreur de notre part, la facture {{numero}} d’un montant de {{montant}}, arrivée à échéance le {{echeance}}, n’a pas encore été réglée.
@@ -246,7 +246,6 @@ export type DonneesEmailRelance = {
   niveau: NiveauRelance;
   corps: string;
   valeurs: ValeursRelance;
-  lienPaiement: string | null;
   signature: string;
 };
 
@@ -257,7 +256,7 @@ export function sujetRelance(niveau: NiveauRelance, numero: string): string {
 }
 
 export function composerEmailRelance(donnees: DonneesEmailRelance) {
-  const { niveau, valeurs, lienPaiement, signature } = donnees;
+  const { niveau, valeurs, signature } = donnees;
   const corps = remplacerBalises(donnees.corps.trim(), valeurs);
 
   const recapitulatif = [
@@ -270,7 +269,6 @@ export function composerEmailRelance(donnees: DonneesEmailRelance) {
     "Bonjour,",
     corps,
     recapitulatif.join("\n"),
-    ...(lienPaiement ? [`Régler par carte bancaire : ${lienPaiement}`] : []),
     ...(niveau === 3 ? [MENTION_PENALITES] : []),
     PHRASE_DEJA_REGLE,
     signature.trim() || "Cordialement",
@@ -282,9 +280,6 @@ export function composerEmailRelance(donnees: DonneesEmailRelance) {
     "<p>Bonjour,</p>",
     paragraphesHtml(corps),
     `<p style="padding:12px;background:#f3f4f6">${recapitulatif.map(echapperHtml).join("<br>")}</p>`,
-    ...(lienPaiement
-      ? [`<p><a href="${echapperHtml(lienPaiement)}" style="display:inline-block;padding:10px 16px;background:#2563eb;color:#fff;text-decoration:none;border-radius:4px">Régler par carte bancaire</a></p>`]
-      : []),
     ...(niveau === 3 ? [`<p>${echapperHtml(MENTION_PENALITES)}</p>`] : []),
     `<p style="color:#6b7280">${echapperHtml(PHRASE_DEJA_REGLE)}</p>`,
     paragraphesHtml(signature.trim() || "Cordialement"),

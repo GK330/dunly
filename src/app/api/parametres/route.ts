@@ -25,11 +25,12 @@ export async function PUT(request: Request) {
     const corps = await lireCorps(request);
     const nom_affiche = texteLimite(corps.nom_affiche, "Le nom affiché", 100);
     const signature = texteLimite(corps.signature, "La signature", 500);
+    const coordonnees = texteLimite(corps.coordonnees, "Les coordonnées", 500);
 
     // Le taux est saisi en pourcentage (24,6) et enregistré en fraction (0.246)
     const pourcentage = Number(String(corps.taux_cotisations ?? "").replace(",", "."));
     if (!Number.isFinite(pourcentage) || pourcentage < 0 || pourcentage >= 100) {
-      throw new ErreurValidation("Le taux de cotisations doit être compris entre 0 et 100 %.");
+      throw new ErreurValidation("La part à mettre de côté doit être comprise entre 0 et 100 %.");
     }
     const taux_cotisations = Math.round(pourcentage * 100) / 10000;
 
@@ -38,11 +39,6 @@ export async function PUT(request: Request) {
     }
     const validation_relances = corps.validation_relances;
 
-    if (typeof corps.paiement_carte_actif !== "boolean") {
-      throw new ErreurValidation("Réglage du paiement par carte invalide.");
-    }
-    const paiement_carte_actif = corps.paiement_carte_actif;
-
     // Une seule ligne par utilisateur : création ou mise à jour
     const { data, error } = await supabase
       .from("parametres")
@@ -50,9 +46,9 @@ export async function PUT(request: Request) {
         user_id: user.id,
         nom_affiche,
         signature,
+        coordonnees,
         taux_cotisations,
         validation_relances,
-        paiement_carte_actif,
         updated_at: new Date().toISOString(),
       })
       .select(COLONNES_PARAMETRES)

@@ -7,7 +7,6 @@ import EditeurRelance from "@/components/EditeurRelance";
 import {
   chargerContexteRelance,
   composerRelance,
-  lienPaiement,
   valeursDepuisBase,
 } from "@/lib/contexte-relance";
 import { formaterDate } from "@/lib/facture";
@@ -17,7 +16,7 @@ import { creerClientServeur } from "@/lib/supabase/server";
 import { estUuid } from "@/lib/validation";
 
 const ORIGINES = {
-  ia: "Rédigée par l’IA, puis vérifiée par Dunly",
+  ia: "Rédigée par l’IA, puis vérifiée par l’application",
   modele: "Modèle de texte fixe",
   utilisateur: "Modifiée par vous",
 };
@@ -87,7 +86,6 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
           contenu={relance.contenu}
           niveau={relance.niveau}
           valeurs={valeursDepuisBase(facture)}
-          lienPaiement={lienPaiement(facture, parametres)}
           signature={signatureRelances(parametres)}
           origine={relance.origine_contenu ? ORIGINES[relance.origine_contenu] : null}
           actions={
@@ -97,7 +95,6 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
                 libelle="Valider et envoyer maintenant"
                 libelleEnCours="Envoi…"
                 confirmation={`La relance part tout de suite à ${facture.clients?.nom ?? "votre client"}${facture.clients?.email ? ` (${facture.clients.email})` : ""}.`}
-                succes="Relance validée : elle part dans quelques secondes."
               />
               {relance.statut === "brouillon" ? (
                 <BoutonAction

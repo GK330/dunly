@@ -1,6 +1,5 @@
 import "server-only";
 import { appelerModele, ErreurIA, estErreurDeFormat, lireJSON } from "@/lib/ia";
-import type { ContexteTrace } from "@/lib/langfuse";
 import {
   choisirTon,
   LIBELLES_NIVEAU,
@@ -11,7 +10,7 @@ import {
   type StatistiquesClient,
 } from "@/lib/relances";
 
-const CONSIGNE_SYSTEME = `Tu rédiges le corps d'un e-mail de relance d'une facture impayée, en français, pour un travailleur indépendant qui écrit à son client.
+const CONSIGNE_SYSTEME = `Tu rédiges le corps d'un e-mail de relance d'une facture impayée, en français, pour une entreprise qui écrit à son client.
 
 Règles impératives :
 - Écris uniquement le corps du message : ni formule d'appel (« Bonjour » est ajouté automatiquement), ni signature.
@@ -46,7 +45,6 @@ export type Redaction = {
 async function tenterRedaction(
   niveau: NiveauRelance,
   stats: StatistiquesClient,
-  trace?: ContexteTrace
 ): Promise<string> {
   const donnees = {
     niveau_de_relance: `${niveau} sur 3 (${LIBELLES_NIVEAU[niveau]})`,
@@ -63,7 +61,7 @@ async function tenterRedaction(
       { role: "system", content: CONSIGNE_SYSTEME },
       { role: "user", content: `Données de la relance :\n${JSON.stringify(donnees, null, 2)}` },
     ],
-    { schema: SCHEMA_RELANCE, trace, temperature: 0.5 }
+    { schema: SCHEMA_RELANCE, temperature: 0.5 }
   );
 
   const reponse = lireJSON(contenu) as { corps?: unknown };
@@ -79,8 +77,7 @@ async function tenterRedaction(
 // en cas d'échec ou de texte non conforme, le modèle fixe du niveau est utilisé.
 export async function redigerRelance(
   niveau: NiveauRelance,
-  stats: StatistiquesClient,
-  options: { trace?: ContexteTrace; iaAutorisee: boolean }
+  stats: StatistiquesClient
 ): Promise<Redaction> {
   const repli = (message: string): Redaction => ({
     corps: MODELES_RELANCE[niveau],
@@ -88,13 +85,9 @@ export async function redigerRelance(
     message,
   });
 
-  if (!options.iaAutorisee) {
-    return repli("Quota de rédactions par l'IA atteint : modèle de texte utilisé.");
-  }
-
   for (let tentative = 1; tentative <= NOMBRE_TENTATIVES; tentative++) {
     try {
-      const corps = await tenterRedaction(niveau, stats, options.trace);
+      const corps = await tenterRedaction(niveau, stats);
       const verification = verifierCorps(corps);
 
       if (verification.valide) {

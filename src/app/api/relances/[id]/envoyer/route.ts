@@ -1,9 +1,10 @@
-import * as Sentry from "@sentry/nextjs";
 import { aujourdhuiParis } from "@/lib/facture";
-import { publierTache } from "@/lib/qstash";
 import { reponseErreurBase, reponseIntrouvable, reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { envoyerRelance } from "@/lib/taches/envoyer-relance";
 import { ErreurValidation, estUuid } from "@/lib/validation";
+
+export const maxDuration = 60;
 
 // « Valider et envoyer maintenant » : l'utilisateur a relu la relance, elle part tout de suite
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -42,24 +43,38 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return reponseErreurBase(erreur, "Erreur lors de la validation de la relance");
   }
 
-  // L'envoi lui-même est confié au worker, qui revérifie la facture juste avant d'envoyer
+  // L'envoi revérifie la facture juste avant de partir, et son résultat est connu tout de suite
+  let resultat: Awaited<ReturnType<typeof envoyerRelance>>;
   try {
-    await publierTache(
-      "/api/jobs/envoyer-relance",
-      { relanceId: id },
-      { deduplicationId: `envoyer-${id}-${aujourdhuiParis()}` }
-    );
+    resultat = await envoyerRelance(id);
   } catch (erreur) {
-    console.error("Erreur lors de la publication de l'envoi :", erreur);
-    Sentry.captureException(erreur, { tags: { tache: "publication-qstash" } });
+    console.error("Erreur lors de l'envoi de la relance :", erreur);
+    resultat = "erreur";
+  }
+
+  if (resultat === "envoyée") {
+    return Response.json({ message: "Relance envoyée." });
+  }
+
+  if (resultat === "annulée") {
     return Response.json(
       {
         erreur:
-          "La relance est validée, mais son envoi n'a pas pu être lancé : elle partira lors de la prochaine tournée.",
+          "La relance a été annulée : la facture n'est plus relançable (payée, en pause, arrêtée ou client sans adresse e-mail).",
       },
-      { status: 503 }
+      { status: 409 }
     );
   }
 
-  return Response.json({ message: "Relance en cours d'envoi." }, { status: 202 });
+  if (resultat === "ignoré") {
+    return Response.json({ erreur: "Cette relance ne peut plus être envoyée." }, { status: 409 });
+  }
+
+  return Response.json(
+    {
+      erreur:
+        "L'envoi a échoué. La relance reste validée : elle sera retentée lors de la prochaine tournée.",
+    },
+    { status: 502 }
+  );
 }

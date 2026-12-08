@@ -36,6 +36,5 @@ export async function notifierUtilisateur(
     destinataire,
     sujet: message.sujet,
     html: `${paragraphesHtml(message.texte)}\n<p>${boutons}</p>`,
-    texte: `${message.texte}\n\n${message.liens.map((l) => `${l.libelle} : ${l.url}`).join("\n")}`,
   });
 }

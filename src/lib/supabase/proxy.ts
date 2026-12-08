@@ -1,8 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// /payer et /paiement sont ouverts aux clients de l'indépendant, qui n'ont pas de compte
-const CHEMINS_PUBLICS = ["/connexion", "/auth", "/api", "/monitoring", "/payer", "/paiement"];
+// Les routes /api vérifient elles-mêmes la session (ou leur secret, pour le webhook et la tournée)
+const CHEMINS_PUBLICS = ["/connexion", "/auth", "/api"];
+
+// Outil interne : seules les adresses listées dans EMAILS_AUTORISES (séparées par des virgules)
+// peuvent l'utiliser. Sans cette variable, tout compte connecté est accepté.
+function estAdresseAutorisee(email: string | undefined): boolean {
+  const autorisees = (process.env.EMAILS_AUTORISES ?? "")
+    .split(",")
+    .map((adresse) => adresse.trim().toLowerCase())
+    .filter(Boolean);
+
+  return autorisees.length === 0 || (email !== undefined && autorisees.includes(email.toLowerCase()));
+}
 
 export async function mettreAJourSession(request: NextRequest) {
   let reponse = NextResponse.next({ request });
@@ -32,8 +43,14 @@ export async function mettreAJourSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const chemin = request.nextUrl.pathname;
-  const cheminPublic =
-    chemin === "/" || CHEMINS_PUBLICS.some((prefixe) => chemin.startsWith(prefixe));
+  const cheminPublic = CHEMINS_PUBLICS.some((prefixe) => chemin.startsWith(prefixe));
+
+  // Compte connecté mais non autorisé : aucune page ni aucune route ne lui répond
+  if (user && !estAdresseAutorisee(user.email)) {
+    return chemin.startsWith("/api")
+      ? NextResponse.json({ erreur: "Accès refusé." }, { status: 403 })
+      : new NextResponse("Accès refusé : cette adresse n'est pas autorisée.", { status: 403 });
+  }
 
   if (!user && !cheminPublic) {
     const url = request.nextUrl.clone();

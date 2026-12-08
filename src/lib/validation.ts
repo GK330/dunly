@@ -36,7 +36,7 @@ export function emailFacultatif(valeur: unknown): string | null {
   return texte;
 }
 
-// Accepte 1234.5, "1234,50", "1 234,50 €" ou "1.234,50" : renvoie null si illisible
+// Accepte 1234.5, "1234,50", "1 250 000 FCFA" ou "1.234,50" : renvoie null si illisible
 export function analyserMontant(valeur: unknown): number | null {
   if (typeof valeur === "number") {
     return Number.isFinite(valeur) ? Math.round(valeur * 100) / 100 : null;
@@ -44,7 +44,7 @@ export function analyserMontant(valeur: unknown): number | null {
 
   if (typeof valeur !== "string") return null;
 
-  let texte = valeur.replace(/[\s  €]|EUR/gi, "");
+  let texte = valeur.replace(/[\s\u00a0\u202f€]|F?\s*CFA|XOF|EUR/gi, "");
   if (!texte) return null;
 
   // « 1.234,50 » : le point sépare les milliers, la virgule les décimales

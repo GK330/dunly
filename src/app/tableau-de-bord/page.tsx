@@ -145,7 +145,7 @@ export default async function TableauDeBord() {
                 <dd className="text-cacao">{formaterMontant(indicateurs.encaisseCeMois)}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt>URSSAF {pourcentage} %</dt>
+                <dt>Mis de côté {pourcentage} %</dt>
                 <dd className="text-cacao">− {formaterMontant(indicateurs.aMettreDeCote)}</dd>
               </div>
               <div className="flex justify-between gap-4 border-t border-dashed border-grege pt-2 font-semibold text-cacao">

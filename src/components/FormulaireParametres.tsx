@@ -8,9 +8,9 @@ type Props = {
   parametres: {
     nom_affiche: string;
     signature: string;
+    coordonnees: string;
     taux_cotisations: number;
     validation_relances: boolean;
-    paiement_carte_actif: boolean;
   };
 };
 
@@ -18,11 +18,11 @@ export default function FormulaireParametres({ parametres }: Props) {
   const router = useRouter();
   const [nomAffiche, setNomAffiche] = useState(parametres.nom_affiche);
   const [signature, setSignature] = useState(parametres.signature);
+  const [coordonnees, setCoordonnees] = useState(parametres.coordonnees);
   const [taux, setTaux] = useState(
     String(Math.round(parametres.taux_cotisations * 10000) / 100).replace(".", ",")
   );
   const [validationRelances, setValidationRelances] = useState(parametres.validation_relances);
-  const [paiementCarte, setPaiementCarte] = useState(parametres.paiement_carte_actif);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
 
@@ -38,9 +38,9 @@ export default function FormulaireParametres({ parametres }: Props) {
         body: JSON.stringify({
           nom_affiche: nomAffiche,
           signature,
+          coordonnees,
           taux_cotisations: taux,
           validation_relances: validationRelances,
-          paiement_carte_actif: paiementCarte,
         }),
       });
       const donnees = await reponse.json();
@@ -70,7 +70,7 @@ export default function FormulaireParametres({ parametres }: Props) {
           value={nomAffiche}
           onChange={(e) => setNomAffiche(e.target.value)}
           maxLength={100}
-          placeholder="Léa Martin – Graphiste"
+          placeholder="KODE Dev"
           className="champ mt-1"
         />
       </div>
@@ -84,14 +84,31 @@ export default function FormulaireParametres({ parametres }: Props) {
           value={signature}
           onChange={(e) => setSignature(e.target.value)}
           maxLength={500}
-          placeholder={"Léa Martin\nGraphiste indépendante\n06 12 34 56 78"}
+          placeholder={"Cordialement,\nKODE Dev\n+228 90 00 00 00"}
           className="champ mt-1 h-28"
         />
       </div>
 
       <div>
+        <label htmlFor="coordonnees" className="block font-medium">
+          Coordonnées de l’entreprise
+        </label>
+        <textarea
+          id="coordonnees"
+          value={coordonnees}
+          onChange={(e) => setCoordonnees(e.target.value)}
+          maxLength={500}
+          placeholder={"Adresse\nLomé, Togo\nTél. +228 90 00 00 00\nNIF / RCCM"}
+          className="champ mt-1 h-28"
+        />
+        <p className="mt-1 text-sm text-stone-500">
+          Affichées en tête des reçus de paiement, sous le nom de l’entreprise.
+        </p>
+      </div>
+
+      <div>
         <label htmlFor="taux" className="block font-medium">
-          Taux de cotisations URSSAF (%)
+          Part à mettre de côté (%)
         </label>
         <input
           id="taux"
@@ -101,8 +118,8 @@ export default function FormulaireParametres({ parametres }: Props) {
           className="champ mt-1 w-40"
         />
         <p className="mt-1 text-sm text-stone-500">
-          Part de chaque encaissement à mettre de côté. Vérifiez le taux qui correspond à votre
-          activité sur le site de l’URSSAF.
+          Part de chaque encaissement à réserver pour les impôts et les charges. Mettez 0 si
+          vous ne voulez pas de ce calcul sur le tableau de bord.
         </p>
       </div>
 
@@ -120,21 +137,6 @@ export default function FormulaireParametres({ parametres }: Props) {
             <span className="block text-sm text-stone-500">
               Activé : rien ne part sans votre validation. Désactivé : la relance part
               automatiquement le jour prévu, après l’e-mail qui vous prévient.
-            </span>
-          </span>
-        </label>
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={paiementCarte}
-            onChange={(e) => setPaiementCarte(e.target.checked)}
-            className="mt-1 size-4 accent-mandarine"
-          />
-          <span>
-            Proposer le paiement par carte dans les relances
-            <span className="block text-sm text-stone-500">
-              Un lien de paiement Stripe est ajouté à chaque relance. Désactivez-le si vous ne
-              souhaitez pas payer les frais de Stripe.
             </span>
           </span>
         </label>

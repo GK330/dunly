@@ -1,0 +1,184 @@
+import "server-only";
+import { ImapFlow } from "imapflow";
+import { simpleParser } from "mailparser";
+import nodemailer from "nodemailer";
+import { FORMAT_UUID } from "@/lib/validation";
+
+// Envoi et lecture des e-mails par la boîte Gmail de l'entreprise, avec un
+// « mot de passe d'application » Google (variables GMAIL_ADRESSE et GMAIL_MOT_DE_PASSE).
+// Envoi : SMTP. Lecture des réponses des clients : IMAP.
+
+export class ErreurMessagerie extends Error {}
+
+type Compte = { adresse: string; motDePasse: string };
+
+function lireCompte(): Compte {
+  const adresse = process.env.GMAIL_ADRESSE?.trim();
+  // Google affiche le mot de passe d'application par groupes de quatre lettres : les espaces sont retirées
+  const motDePasse = process.env.GMAIL_MOT_DE_PASSE?.replace(/\s/g, "");
+
+  if (!adresse || !motDePasse) {
+    throw new ErreurMessagerie(
+      "La boîte Gmail n'est pas configurée : GMAIL_ADRESSE et GMAIL_MOT_DE_PASSE doivent être définies."
+    );
+  }
+
+  return { adresse, motDePasse };
+}
+
+// Adresse de la boîte, pour l'afficher dans les paramètres (null : non configurée)
+export function adresseExpediteur(): string | null {
+  return process.env.GMAIL_ADRESSE?.trim() || null;
+}
+
+// Chaque relance part avec sa propre adresse de réponse : nom+relance-<id>@gmail.com.
+// Gmail remet ces messages dans la même boîte : la réponse du client se rattache ainsi à sa relance.
+export function adresseReponse(relanceId: string): string {
+  const { adresse } = lireCompte();
+  const [nom, domaine] = adresse.split("@");
+  return `${nom}+relance-${relanceId}@${domaine}`;
+}
+
+// Retrouve l'identifiant de la relance dans les adresses de destination d'un message reçu
+export function relanceDepuisDestinataires(adresses: string[]): string | null {
+  for (const adresse of adresses) {
+    const correspondance = /\+relance-([0-9a-f-]{36})@/i.exec(adresse);
+    if (correspondance && FORMAT_UUID.test(correspondance[1])) {
+      return correspondance[1].toLowerCase();
+    }
+  }
+  return null;
+}
+
+export type PieceJointe = { nom: string; type: string; contenu: Buffer };
+
+export type MessageAEnvoyer = {
+  destinataire: string;
+  sujet: string;
+  html: string;
+  repondreA?: string;
+  pieceJointe?: PieceJointe;
+};
+
+// Le message part de la boîte Gmail et reste dans ses « Messages envoyés »
+export async function envoyerMessage(message: MessageAEnvoyer): Promise<void> {
+  const compte = lireCompte();
+  const nom = process.env.EMAIL_NOM_EXPEDITEUR?.trim();
+
+  const transport = nodemailer.createTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    auth: { user: compte.adresse, pass: compte.motDePasse },
+    connectionTimeout: 15000,
+    socketTimeout: 30000,
+  });
+
+  try {
+    await transport.sendMail({
+      from: nom ? { name: nom, address: compte.adresse } : compte.adresse,
+      to: message.destinataire,
+      replyTo: message.repondreA,
+      subject: message.sujet,
+      html: message.html,
+      attachments: message.pieceJointe && [
+        {
+          filename: message.pieceJointe.nom,
+          contentType: message.pieceJointe.type,
+          content: message.pieceJointe.contenu,
+        },
+      ],
+    });
+  } catch (erreur) {
+    console.error("Envoi refusé par Gmail :", erreur);
+    const identifiants = (erreur as { code?: string } | null)?.code === "EAUTH";
+    throw new ErreurMessagerie(
+      identifiants
+        ? "Gmail a refusé la connexion : vérifiez l'adresse et le mot de passe d'application."
+        : "Gmail n'a pas accepté l'envoi de l'e-mail."
+    );
+  } finally {
+    transport.close();
+  }
+}
+
+export type ReponseRecue = {
+  identifiant: string;
+  relanceId: string;
+  expediteur: string;
+  sujet: string | null;
+  texte: string;
+  recuLe: string;
+};
+
+// Réponses aux relances arrivées dans la boîte de réception depuis une date.
+// Seuls les messages adressés à une adresse nom+relance-<id>@… sont lus.
+export async function listerReponsesRecues(depuis: Date): Promise<ReponseRecue[]> {
+  const compte = lireCompte();
+
+  const client = new ImapFlow({
+    host: "imap.gmail.com",
+    port: 993,
+    secure: true,
+    auth: { user: compte.adresse, pass: compte.motDePasse },
+    logger: false,
+  });
+
+  try {
+    await client.connect();
+  } catch (erreur) {
+    console.error("Connexion IMAP à Gmail impossible :", erreur);
+    throw new ErreurMessagerie(
+      "Gmail a refusé la lecture de la boîte : vérifiez le mot de passe d'application et que l'accès IMAP est activé."
+    );
+  }
+
+  const reponses: ReponseRecue[] = [];
+
+  try {
+    const verrou = await client.getMailboxLock("INBOX");
+
+    try {
+      const numeros = await client.search({ since: depuis }, { uid: true });
+      if (!numeros || numeros.length === 0) return reponses;
+
+      // 1. En-têtes seulement : on ne garde que les réponses à une relance
+      const retenus: { uid: number; relanceId: string }[] = [];
+      for await (const message of client.fetch(numeros, { envelope: true }, { uid: true })) {
+        const destinataires = [...(message.envelope?.to ?? []), ...(message.envelope?.cc ?? [])]
+          .map((destinataire) => destinataire.address ?? "")
+          .filter(Boolean);
+        const relanceId = relanceDepuisDestinataires(destinataires);
+        const expediteur = message.envelope?.from?.[0]?.address?.toLowerCase();
+
+        // Un message qu'on s'est envoyé à soi-même (envoi d'essai) n'est pas une réponse
+        if (relanceId && expediteur !== compte.adresse.toLowerCase()) {
+          retenus.push({ uid: message.uid, relanceId });
+        }
+      }
+
+      // 2. Contenu complet des réponses retenues, en texte brut : c'est ce texte que l'IA classera
+      for (const { uid, relanceId } of retenus) {
+        const message = await client.fetchOne(String(uid), { source: true, envelope: true }, { uid: true });
+        if (!message || !message.source) continue;
+
+        const contenu = await simpleParser(message.source);
+
+        reponses.push({
+          identifiant: contenu.messageId ?? `${compte.adresse}:${uid}`,
+          relanceId,
+          expediteur: contenu.from?.value[0]?.address ?? "",
+          sujet: contenu.subject ?? null,
+          texte: contenu.text ?? "",
+          recuLe: (contenu.date ?? new Date()).toISOString(),
+        });
+      }
+    } finally {
+      verrou.release();
+    }
+  } finally {
+    await client.logout().catch(() => {});
+  }
+
+  return reponses;
+}
