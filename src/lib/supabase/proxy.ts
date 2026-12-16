@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { estAdresseAutorisee } from "@/lib/acces";
 
 // Les routes /api vérifient elles-mêmes la session (ou leur secret, pour le webhook et la tournée)
-const CHEMINS_PUBLICS = ["/connexion", "/auth", "/api"];
+const CHEMINS_PUBLICS = ["/connexion", "/inscription", "/auth", "/api"];
 
 export async function mettreAJourSession(request: NextRequest) {
   let reponse = NextResponse.next({ request });
@@ -33,7 +33,8 @@ export async function mettreAJourSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const chemin = request.nextUrl.pathname;
-  const cheminPublic = CHEMINS_PUBLICS.some((prefixe) => chemin.startsWith(prefixe));
+  // La page d'accueil présente le produit : elle est ouverte à tous
+  const cheminPublic = chemin === "/" || CHEMINS_PUBLICS.some((prefixe) => chemin.startsWith(prefixe));
 
   // Compte connecté mais non autorisé : aucune page ni aucune route ne lui répond
   if (user && !estAdresseAutorisee(user.email)) {

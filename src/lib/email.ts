@@ -2,7 +2,7 @@ import "server-only";
 import { aDesTesteurs, estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { CID_LOGO, habillerEmail, type Entreprise } from "@/lib/habillage-email";
 import { echapperHtml } from "@/lib/html";
-import { LOGO_EMAIL } from "@/lib/logo-email";
+import { lireLogo } from "@/lib/logo-serveur";
 import { adresseExpediteur, envoyerMessage, ErreurMessagerie, type PieceJointe } from "@/lib/messagerie";
 import { creerClientAdmin } from "@/lib/supabase/admin";
 
@@ -67,6 +67,9 @@ export async function envoyerEmail(email: Email): Promise<void> {
     ? `<p style="padding:8px;background:#fef3c7;color:#92400e">Garde-fou : cet e-mail était destiné à ${echapperHtml(email.destinataire)}.</p>`
     : "";
 
+  // Logo du compte expéditeur, glissé dans le message lui-même
+  const logo = email.entreprise ? await lireLogo(creerClientAdmin(), email.compte) : null;
+
   await envoyerMessage({
     destinataire: redirection.adresse ?? email.destinataire,
     sujet: redirection.active ? `[Test → ${email.destinataire}] ${email.sujet}` : email.sujet,
@@ -74,13 +77,13 @@ export async function envoyerEmail(email: Email): Promise<void> {
       email.entreprise ? habillerEmail(email.html, email.entreprise, adresseExpediteur()) : email.html
     }`,
     repondreA: email.repondreA,
-    piecesJointes: email.entreprise
+    piecesJointes: logo
       ? [
           ...(email.piecesJointes ?? []),
           {
-            nom: "logo.jpg",
-            type: "image/jpeg",
-            contenu: Buffer.from(LOGO_EMAIL.base64, "base64"),
+            nom: logo.type === "image/png" ? "logo.png" : "logo.jpg",
+            type: logo.type,
+            contenu: logo.contenu,
             cid: CID_LOGO,
           },
         ]

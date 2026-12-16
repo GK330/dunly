@@ -1,68 +1,80 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 
 export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolean }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
+  const [motDePasse, setMotDePasse] = useState("");
   const [envoi, setEnvoi] = useState(false);
-  const [envoye, setEnvoye] = useState(false);
+  const [lienEnvoye, setLienEnvoye] = useState(false);
   const [erreur, setErreur] = useState(
     erreurLien ? "Ce lien de connexion est invalide ou a expiré. Demandez-en un nouveau." : ""
   );
 
-  async function envoyer(e: React.FormEvent) {
-    e.preventDefault();
+  async function seConnecter(evenement: React.FormEvent) {
+    evenement.preventDefault();
     setEnvoi(true);
     setErreur("");
 
-    const acces = await fetch("/api/acces", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    })
-      .then((reponse) => reponse.json())
-      .catch(() => null);
+    const { error } = await creerClientNavigateur().auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password: motDePasse,
+    });
 
-    if (!acces || acces.autorise !== true) {
-      setEnvoi(false);
-      setErreur(
-        acces?.erreur ??
-          (acces
-            ? "Cette adresse n’a pas encore été invitée. Demandez un accès à l’équipe KODE."
-            : "La vérification a échoué. Réessayez dans quelques instants.")
-      );
+    setEnvoi(false);
+
+    if (error) {
+      setErreur("Adresse ou mot de passe incorrect.");
       return;
     }
 
-    const supabase = creerClientNavigateur();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    router.push("/tableau-de-bord");
+    router.refresh();
+  }
+
+  // Secours pour un compte créé avant les mots de passe : un lien par e-mail, sans création de compte
+  async function recevoirUnLien() {
+    if (!email.trim()) {
+      setErreur("Saisissez d’abord votre adresse e-mail.");
+      return;
+    }
+
+    setEnvoi(true);
+    setErreur("");
+
+    const { error } = await creerClientNavigateur().auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        shouldCreateUser: false,
+      },
     });
 
     setEnvoi(false);
 
     if (error) {
       console.error(error);
-      setErreur("L'envoi du lien a échoué. Patientez quelques minutes avant de réessayer.");
+      setErreur("L’envoi du lien a échoué. Patientez quelques minutes avant de réessayer.");
       return;
     }
 
-    setEnvoye(true);
+    setLienEnvoye(true);
   }
 
-  if (envoye) {
+  if (lienEnvoye) {
     return (
       <p className="mt-6 alerte alerte-succes">
-        Un lien de connexion vient d’être envoyé à <strong>{email}</strong>. Ouvrez-le
-        dans ce même navigateur.
+        Si un compte existe pour <strong>{email}</strong>, un lien de connexion vient de lui être
+        envoyé. Ouvrez-le dans ce même navigateur.
       </p>
     );
   }
 
   return (
-    <form onSubmit={envoyer} className="mt-6 flex flex-col gap-4">
+    <form onSubmit={seConnecter} className="mt-6 flex flex-col gap-4">
       <div>
         <label htmlFor="email" className="block font-medium">
           Adresse e-mail
@@ -71,24 +83,38 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
           id="email"
           type="email"
           required
+          autoComplete="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="vous@exemple.com"
+          onChange={(evenement) => setEmail(evenement.target.value)}
+          placeholder="contact@votre-entreprise.com"
           className="champ mt-1"
         />
       </div>
 
-      <button
-        type="submit"
-        disabled={envoi || email === ""}
-        className="btn btn-primaire"
-      >
-        {envoi ? "Envoi en cours…" : "Recevoir mon lien"}
+      <div>
+        <label htmlFor="mot-de-passe" className="block font-medium">
+          Mot de passe
+        </label>
+        <input
+          id="mot-de-passe"
+          type="password"
+          required
+          autoComplete="current-password"
+          value={motDePasse}
+          onChange={(evenement) => setMotDePasse(evenement.target.value)}
+          className="champ mt-1"
+        />
+      </div>
+
+      <button type="submit" disabled={envoi || email === "" || motDePasse === ""} className="btn btn-primaire">
+        {envoi ? "Connexion…" : "Se connecter"}
       </button>
 
-      {erreur && (
-        <p className="alerte alerte-erreur">{erreur}</p>
-      )}
+      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+
+      <button type="button" disabled={envoi} onClick={recevoirUnLien} className="lien self-start text-sm">
+        Pas encore de mot de passe ? Recevoir un lien par e-mail
+      </button>
     </form>
   );
 }

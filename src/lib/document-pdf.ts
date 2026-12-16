@@ -2,7 +2,7 @@ import "server-only";
 import { PDFDocument, StandardFonts, type PDFPage } from "pdf-lib";
 import { formaterMontant } from "@/lib/facture";
 import { totalLigne, type Ligne, type TypeDocument } from "@/lib/lignes";
-import { LOGO_EMAIL } from "@/lib/logo-email";
+import type { LogoEntreprise } from "@/lib/logo-serveur";
 import {
   couperEnLignes,
   ecrire,
@@ -20,6 +20,7 @@ import {
 // Toutes les valeurs viennent de la saisie de l'utilisateur, aucune de l'IA.
 
 export type DonneesDocument = {
+  logo: LogoEntreprise;
   type: TypeDocument;
   numero: string;
   emetteur: string;
@@ -59,7 +60,10 @@ export async function genererPdfDocument(donnees: DonneesDocument): Promise<Uint
 
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const gras = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedJpg(Buffer.from(LOGO_EMAIL.base64, "base64"));
+  const logo =
+    donnees.logo.type === "image/png"
+      ? await pdf.embedPng(donnees.logo.contenu)
+      : await pdf.embedJpg(donnees.logo.contenu);
 
   let page: PDFPage = pdf.addPage([LARGEUR, HAUTEUR]);
 
@@ -71,8 +75,10 @@ export async function genererPdfDocument(donnees: DonneesDocument): Promise<Uint
 
   // En-tête : logo et émetteur à gauche, titre et numéro à droite
   let y = HAUTEUR - MARGE;
-  const hauteurLogo = (LARGEUR_LOGO * LOGO_EMAIL.hauteur) / LOGO_EMAIL.largeur;
-  page.drawImage(logo, { x: MARGE, y: y - hauteurLogo + 8, width: LARGEUR_LOGO, height: hauteurLogo });
+  // Un logo très haut est limité en hauteur pour ne pas repousser tout le document
+  const hauteurLogo = Math.min((LARGEUR_LOGO * logo.height) / logo.width, LARGEUR_LOGO * 1.4);
+  const largeurLogo = (hauteurLogo * logo.width) / logo.height;
+  page.drawImage(logo, { x: MARGE, y: y - hauteurLogo + 8, width: largeurLogo, height: hauteurLogo });
 
   const xEmetteur = MARGE + LARGEUR_LOGO + 14;
   ecrire(page, couperEnLignes(donnees.emetteur || " ", gras, 15, 220)[0], xEmetteur, y - 6, {

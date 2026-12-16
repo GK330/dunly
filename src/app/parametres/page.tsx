@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import CompteParametres from "@/components/CompteParametres";
 import FormulaireParametres from "@/components/FormulaireParametres";
 import RibParametres from "@/components/RibParametres";
 import { adresseExpediteur } from "@/lib/messagerie";
@@ -40,6 +41,10 @@ export default async function PageParametres() {
 
       <div className="mt-6">
         <FormulaireParametres parametres={parametres} />
+      </div>
+
+      <div className="mt-6">
+        <CompteParametres />
       </div>
 
       <div className="mt-6">

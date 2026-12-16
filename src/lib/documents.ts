@@ -1,4 +1,5 @@
 import "server-only";
+import { lireLogo } from "@/lib/logo-serveur";
 import { genererPdfDocument } from "@/lib/document-pdf";
 import { COLONNES_FACTURE, formaterDate, LIMITES, type Facture } from "@/lib/facture";
 import {
@@ -113,6 +114,7 @@ export async function pdfDuDocument(
   const parametres = await lireParametres(supabase, userId);
 
   return genererPdfDocument({
+    logo: await lireLogo(supabase, userId),
     type,
     numero,
     emetteur: parametres.nom_affiche.trim(),
