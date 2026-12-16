@@ -9,13 +9,13 @@ export default function PanneauConnexion() {
   return (
     <>
       <p className="font-mono text-xs tracking-[0.2em] text-abricot/80 uppercase">Devis · Factures · Relances</p>
-      <h2 className="mt-5 font-titre text-4xl leading-[1.05] font-bold tracking-tight xl:text-5xl">
+      <h2 className="mt-4 font-titre text-3xl leading-[1.05] font-bold tracking-tight xl:text-4xl">
         Vos factures payées,
         <br />
         <span className="text-mandarine">sans courir après.</span>
       </h2>
 
-      <div className="ticket-ombre mt-10">
+      <div className="ticket-ombre mt-8">
         <div className="ticket bg-papier px-6 pt-6 pb-9 text-cacao">
           <p className="font-mono text-xs font-semibold tracking-[0.18em] text-mandarine-fonce uppercase">
             Autour de chaque échéance

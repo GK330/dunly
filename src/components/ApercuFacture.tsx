@@ -17,11 +17,11 @@ export default function ApercuFacture({
   return (
     <>
       <p className="font-mono text-xs tracking-[0.2em] text-abricot/80 uppercase">Aperçu en direct</p>
-      <h2 className="mt-4 font-titre text-3xl leading-[1.08] font-bold tracking-tight xl:text-4xl">
+      <h2 className="mt-3 font-titre text-2xl leading-[1.08] font-bold tracking-tight xl:text-3xl">
         Votre première facture, <span className="text-mandarine">déjà à votre nom.</span>
       </h2>
 
-      <div className="mt-8 rounded-2xl bg-white p-7 text-cacao shadow-2xl shadow-black/40">
+      <div className="mt-6 rounded-2xl bg-white p-6 text-cacao shadow-2xl shadow-black/40">
         <div className="flex items-start justify-between gap-6">
           <div className="min-w-0">
             <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg border border-dashed border-cacao/25 bg-papier">
@@ -60,7 +60,7 @@ export default function ApercuFacture({
           </div>
         </div>
 
-        <div className="mt-7 border-y border-grege py-3">
+        <div className="mt-5 border-y border-grege py-3">
           <div className="flex justify-between font-mono text-[0.65rem] tracking-wider text-brun uppercase">
             <span>Désignation</span>
             <span>Montant</span>
@@ -82,7 +82,7 @@ export default function ApercuFacture({
         </div>
       </div>
 
-      <p className="mt-5 text-sm text-papier/70">
+      <p className="mt-4 text-sm text-papier/70">
         Elle se remplit pendant que vous tapez. Client et montant sont des exemples.
       </p>
     </>

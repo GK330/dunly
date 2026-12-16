@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import CadreAcces from "@/components/CadreAcces";
 import FormulaireConnexion from "@/components/FormulaireConnexion";
@@ -24,20 +23,17 @@ export default async function Connexion({
   const { erreur } = await searchParams;
 
   return (
-    <CadreAcces panneau={<PanneauConnexion />}>
-      <h1 className="font-titre text-3xl leading-tight font-bold tracking-tight text-cacao sm:text-4xl">
+    <CadreAcces
+      panneau={<PanneauConnexion />}
+      question="Pas encore de compte ?"
+      lien={{ href: "/inscription", texte: "Créer un compte" }}
+    >
+      <h1 className="font-titre text-3xl leading-tight font-bold tracking-tight text-cacao">
         Content de vous revoir.
       </h1>
       <p className="mt-2 text-brun">Retrouvez vos factures, vos paiements et vos relances.</p>
 
       <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
-
-      <p className="mt-8 border-t border-grege pt-6 text-sm text-brun">
-        Pas encore de compte ?{" "}
-        <Link href="/inscription" className="lien">
-          Créer le compte de mon entreprise
-        </Link>
-      </p>
     </CadreAcces>
   );
 }

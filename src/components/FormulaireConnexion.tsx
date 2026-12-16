@@ -74,7 +74,7 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
   }
 
   return (
-    <form onSubmit={seConnecter} className="mt-8 flex flex-col gap-5">
+    <form onSubmit={seConnecter} className="mt-6 flex flex-col gap-4">
       <div>
         <label htmlFor="email" className="block font-medium">
           Adresse e-mail
