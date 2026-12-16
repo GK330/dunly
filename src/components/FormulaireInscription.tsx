@@ -22,7 +22,14 @@ export default function FormulaireInscription() {
   const [entreprise, setEntreprise] = useState("");
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
-  const [coordonnees, setCoordonnees] = useState("");
+  const [adresse, setAdresse] = useState("");
+  const [telephone, setTelephone] = useState("");
+  const [immatriculation, setImmatriculation] = useState("");
+  // Une information par ligne, comme elles sont imprimées en haut des documents
+  const coordonnees = [adresse, telephone, immatriculation]
+    .map((valeur) => valeur.trim())
+    .filter(Boolean)
+    .join("\n");
   const [logo, setLogo] = useState<File | null>(null);
   const [apercu, setApercu] = useState<string | null>(null);
   const [etape, setEtape] = useState(0);
@@ -148,19 +155,51 @@ export default function FormulaireInscription() {
             </div>
 
             <div>
-              <label htmlFor="coordonnees" className="block font-medium">
-                Coordonnées <span className="text-sm font-normal text-brun">· une information par ligne</span>
+              <label htmlFor="adresse" className="block font-medium">
+                Adresse
               </label>
-              <textarea
-                id="coordonnees"
+              <input
+                id="adresse"
                 required
-                rows={3}
-                maxLength={500}
-                value={coordonnees}
-                onChange={(evenement) => setCoordonnees(evenement.target.value)}
-                placeholder={"Adresse\nTéléphone\nNuméro d’immatriculation"}
+                maxLength={200}
+                autoComplete="street-address"
+                value={adresse}
+                onChange={(evenement) => setAdresse(evenement.target.value)}
+                placeholder="Ex. 12 rue du Commerce, Lomé"
                 className="champ mt-1"
               />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="telephone" className="block font-medium">
+                  Téléphone
+                </label>
+                <input
+                  id="telephone"
+                  type="tel"
+                  required
+                  maxLength={40}
+                  autoComplete="tel"
+                  value={telephone}
+                  onChange={(evenement) => setTelephone(evenement.target.value)}
+                  placeholder="+228 90 00 00 00"
+                  className="champ mt-1"
+                />
+              </div>
+              <div>
+                <label htmlFor="immatriculation" className="block font-medium">
+                  Immatriculation
+                </label>
+                <input
+                  id="immatriculation"
+                  maxLength={100}
+                  value={immatriculation}
+                  onChange={(evenement) => setImmatriculation(evenement.target.value)}
+                  placeholder="RCCM, SIRET… (facultatif)"
+                  className="champ mt-1"
+                />
+              </div>
             </div>
           </>
         )}
