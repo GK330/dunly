@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_RELEVE_TESTEUR } from "@/lib/acces";
 import { ErreurMessagerie } from "@/lib/messagerie";
 import { reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientAdmin } from "@/lib/supabase/admin";
@@ -15,6 +16,9 @@ export async function POST() {
 
   if (!user) {
     return reponseNonConnecte("relever les réponses");
+  }
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_RELEVE_TESTEUR }, { status: 403 });
   }
 
   try {

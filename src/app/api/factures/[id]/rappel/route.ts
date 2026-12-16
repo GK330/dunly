@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { aujourdhuiParis } from "@/lib/facture";
 import { reponseIntrouvable, reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientAdmin } from "@/lib/supabase/admin";
@@ -17,6 +18,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   } = await supabase.auth.getUser();
 
   if (!user) return reponseNonConnecte("envoyer un rappel");
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_ENVOI_TESTEUR }, { status: 403 });
+  }
   if (!estUuid(id)) return reponseIntrouvable("Facture");
 
   // Avec la session de l'utilisateur : la Row Level Security garantit que la facture est la sienne

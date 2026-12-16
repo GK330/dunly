@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { envoyerEmail } from "@/lib/email";
 import { composerEmailFacture, nomFichierFacture } from "@/lib/envoi-facture";
 import { formaterDate, formaterMontant } from "@/lib/facture";
@@ -33,6 +34,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   } = await supabase.auth.getUser();
 
   if (!user) return reponseNonConnecte("envoyer une facture");
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_ENVOI_TESTEUR }, { status: 403 });
+  }
   if (!estUuid(id)) return reponseIntrouvable("Facture");
 
   let facture: FactureAEnvoyer;
@@ -104,6 +108,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     });
 
     await envoyerEmail({
+      compte: user.id,
       destinataire,
       sujet: email.sujet,
       html: email.html,

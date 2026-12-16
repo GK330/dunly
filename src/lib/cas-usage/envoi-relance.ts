@@ -78,6 +78,7 @@ export async function envoyerRelancePrete(
   for (let tentative = 1; tentative <= TENTATIVES_ENVOI; tentative++) {
     try {
       await envoyerEmail({
+        compte: relance.user_id,
         destinataire,
         sujet: email.sujet,
         html: email.html,

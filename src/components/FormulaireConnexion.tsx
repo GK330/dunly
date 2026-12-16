@@ -16,6 +16,25 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
     setEnvoi(true);
     setErreur("");
 
+    const acces = await fetch("/api/acces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    })
+      .then((reponse) => reponse.json())
+      .catch(() => null);
+
+    if (!acces || acces.autorise !== true) {
+      setEnvoi(false);
+      setErreur(
+        acces?.erreur ??
+          (acces
+            ? "Cette adresse n’a pas encore été invitée. Demandez un accès à l’équipe KODE."
+            : "La vérification a échoué. Réessayez dans quelques instants.")
+      );
+      return;
+    }
+
     const supabase = creerClientNavigateur();
     const { error } = await supabase.auth.signInWithOtp({
       email,
@@ -64,7 +83,7 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
         disabled={envoi || email === ""}
         className="btn btn-primaire"
       >
-        {envoi ? "Envoi en cours…" : "Recevoir un lien de connexion"}
+        {envoi ? "Envoi en cours…" : "Recevoir mon lien"}
       </button>
 
       {erreur && (

@@ -1,19 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { estAdresseAutorisee } from "@/lib/acces";
 
 // Les routes /api vérifient elles-mêmes la session (ou leur secret, pour le webhook et la tournée)
 const CHEMINS_PUBLICS = ["/connexion", "/auth", "/api"];
-
-// Outil interne : seules les adresses listées dans EMAILS_AUTORISES (séparées par des virgules)
-// peuvent l'utiliser. Sans cette variable, tout compte connecté est accepté.
-function estAdresseAutorisee(email: string | undefined): boolean {
-  const autorisees = (process.env.EMAILS_AUTORISES ?? "")
-    .split(",")
-    .map((adresse) => adresse.trim().toLowerCase())
-    .filter(Boolean);
-
-  return autorisees.length === 0 || (email !== undefined && autorisees.includes(email.toLowerCase()));
-}
 
 export async function mettreAJourSession(request: NextRequest) {
   let reponse = NextResponse.next({ request });

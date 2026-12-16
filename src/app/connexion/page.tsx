@@ -40,9 +40,13 @@ export default async function Connexion({
         </p>
 
         <div className="carte mt-8 p-6">
-          <p className="font-medium text-cacao">Connexion sans mot de passe</p>
+          <p className="font-medium text-cacao">Se connecter ou créer son compte</p>
           <p className="mt-1 text-sm text-brun">
-            Saisissez votre adresse e-mail : vous recevrez un lien pour vous connecter.
+            Saisissez votre adresse e-mail : vous recevrez un lien pour entrer, sans mot de passe.
+          </p>
+          <p className="mt-1 text-sm text-brun">
+            Première visite ? Votre compte est créé à la première connexion, avec l’adresse
+            sur laquelle vous avez été invité.
           </p>
           <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
         </div>

@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { envoyerEmail } from "@/lib/email";
 import { ErreurMessagerie } from "@/lib/messagerie";
 import { composerEmailRecu, numeroRecuSuivant } from "@/lib/recu";
@@ -58,6 +59,9 @@ export async function POST(_request: Request, { params }: Contexte) {
   } = await supabase.auth.getUser();
 
   if (!user) return reponseNonConnecte("envoyer un reçu");
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_ENVOI_TESTEUR }, { status: 403 });
+  }
   if (!estUuid(id)) return reponseIntrouvable("Reçu");
 
   let charge: PaiementCharge;
@@ -99,6 +103,7 @@ export async function POST(_request: Request, { params }: Contexte) {
     const email = composerEmailRecu(donnees);
 
     await envoyerEmail({
+      compte: user.id,
       destinataire,
       sujet: email.sujet,
       html: email.html,

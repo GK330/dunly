@@ -1,10 +1,14 @@
 import "server-only";
+import { aDesTesteurs, estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { CID_LOGO, habillerEmail, type Entreprise } from "@/lib/habillage-email";
 import { echapperHtml } from "@/lib/html";
 import { LOGO_EMAIL } from "@/lib/logo-email";
-import { adresseExpediteur, envoyerMessage, type PieceJointe } from "@/lib/messagerie";
+import { adresseExpediteur, envoyerMessage, ErreurMessagerie, type PieceJointe } from "@/lib/messagerie";
+import { creerClientAdmin } from "@/lib/supabase/admin";
 
 export type Email = {
+  // Identifiant du compte pour lequel le message part : un compte de test ne peut rien envoyer
+  compte: string;
   destinataire: string;
   sujet: string;
   html: string;
@@ -37,8 +41,20 @@ export function lireRedirection(): Redirection {
   };
 }
 
+// La boîte de l'entreprise ne sert pas aux comptes de test : ni envoi à un client, ni notification
+async function refuserCompteDeTest(compte: string): Promise<void> {
+  if (!aDesTesteurs()) return;
+
+  const { data, error } = await creerClientAdmin().auth.admin.getUserById(compte);
+  if (error || !data.user) throw new Error("Compte expéditeur introuvable : envoi bloqué.");
+
+  if (estTesteur(data.user.email)) throw new ErreurMessagerie(MESSAGE_ENVOI_TESTEUR);
+}
+
 // Tous les e-mails partent de la boîte Gmail de l'entreprise
 export async function envoyerEmail(email: Email): Promise<void> {
+  await refuserCompteDeTest(email.compte);
+
   const redirection = lireRedirection();
 
   if (redirection.bloque) {

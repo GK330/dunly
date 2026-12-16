@@ -33,6 +33,7 @@ export async function notifierUtilisateur(
     .join("");
 
   await envoyerEmail({
+    compte: userId,
     destinataire,
     sujet: message.sujet,
     html: `${paragraphesHtml(message.texte)}\n<p>${boutons}</p>`,

@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { composerEmailDevis } from "@/lib/devis";
 import { chargerDevis, saisieDepuisDevis, type DevisCharge } from "@/lib/devis-serveur";
 import { pdfDuDocument } from "@/lib/documents";
@@ -21,6 +22,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   } = await supabase.auth.getUser();
 
   if (!user) return reponseNonConnecte("envoyer un devis");
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_ENVOI_TESTEUR }, { status: 403 });
+  }
   if (!estUuid(id)) return reponseIntrouvable("Devis");
 
   let charge: DevisCharge;
@@ -56,6 +60,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     });
 
     await envoyerEmail({
+      compte: user.id,
       destinataire,
       sujet: email.sujet,
       html: email.html,

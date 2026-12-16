@@ -151,6 +151,7 @@ export async function envoyerRappels(
       });
 
       await envoyerEmail({
+        compte: facture.user_id,
         destinataire,
         sujet: email.sujet,
         html: email.html,

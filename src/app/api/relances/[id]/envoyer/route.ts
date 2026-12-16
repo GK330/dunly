@@ -1,3 +1,4 @@
+import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
 import { aujourdhuiParis } from "@/lib/facture";
 import { reponseErreurBase, reponseIntrouvable, reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -17,6 +18,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
   if (!user) {
     return reponseNonConnecte("envoyer une relance");
+  }
+  if (estTesteur(user.email)) {
+    return Response.json({ erreur: MESSAGE_ENVOI_TESTEUR }, { status: 403 });
   }
 
   if (!estUuid(id)) {
