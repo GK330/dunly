@@ -74,7 +74,7 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
   }
 
   return (
-    <form onSubmit={seConnecter} className="mt-6 flex flex-col gap-4">
+    <form onSubmit={seConnecter} className="mt-8 flex flex-col gap-5">
       <div>
         <label htmlFor="email" className="block font-medium">
           Adresse e-mail
@@ -106,7 +106,7 @@ export default function FormulaireConnexion({ erreurLien }: { erreurLien: boolea
         />
       </div>
 
-      <button type="submit" disabled={envoi || email === "" || motDePasse === ""} className="btn btn-primaire">
+      <button type="submit" disabled={envoi || email === "" || motDePasse === ""} className="btn btn-primaire py-3 text-base">
         {envoi ? "Connexion…" : "Se connecter"}
       </button>
 

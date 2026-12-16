@@ -1,8 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import CadreAcces from "@/components/CadreAcces";
 import FormulaireConnexion from "@/components/FormulaireConnexion";
+import PanneauConnexion from "@/components/PanneauConnexion";
 import { creerClientServeur } from "@/lib/supabase/server";
+
+export const metadata = { title: "Connexion · Dunly" };
 
 export default async function Connexion({
   searchParams,
@@ -21,37 +24,20 @@ export default async function Connexion({
   const { erreur } = await searchParams;
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        <Image
-          src="/dunly-logo-favicons/dunly-logo.svg"
-          alt="Dunly"
-          width={1260}
-          height={345}
-          priority
-          unoptimized
-          className="h-11 w-auto"
-        />
+    <CadreAcces panneau={<PanneauConnexion />}>
+      <h1 className="font-titre text-3xl leading-tight font-bold tracking-tight text-cacao sm:text-4xl">
+        Content de vous revoir.
+      </h1>
+      <p className="mt-2 text-brun">Retrouvez vos factures, vos paiements et vos relances.</p>
 
-        <h1 className="mt-8 font-titre text-4xl leading-tight font-bold tracking-tight text-balance text-cacao">
-          Vos factures payées, <span className="text-mandarine-fonce">sans courir après.</span>
-        </h1>
-        <p className="mt-3 text-brun">
-          Factures, relances des impayés et reçus de paiement.
-        </p>
+      <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
 
-        <div className="carte mt-8 p-6">
-          <p className="font-medium text-cacao">Connexion</p>
-          <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
-        </div>
-
-        <p className="mt-5 text-center text-sm text-brun">
-          Pas encore de compte ?{" "}
-          <Link href="/inscription" className="lien">
-            Créer le compte de mon entreprise
-          </Link>
-        </p>
-      </div>
-    </main>
+      <p className="mt-8 border-t border-grege pt-6 text-sm text-brun">
+        Pas encore de compte ?{" "}
+        <Link href="/inscription" className="lien">
+          Créer le compte de mon entreprise
+        </Link>
+      </p>
+    </CadreAcces>
   );
 }
