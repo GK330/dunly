@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { normaliserExtraction } from "@/lib/extraction";
 import { aujourdhuiParis, joursDeRetard, statutAffiche } from "@/lib/facture";
-import { calculerIndicateurs } from "@/lib/tableau-de-bord";
+import { enFcfa } from "@/lib/depenses";
+import {
+  bilanAnnuel,
+  calculerIndicateurs,
+  depensesParCategorie,
+  historiqueMensuel,
+  repartitionParPaiement,
+} from "@/lib/tableau-de-bord";
 import { analyserMontant, estDateISO } from "@/lib/validation";
 
 describe("analyserMontant", () => {
@@ -49,28 +56,46 @@ describe("en retard : calculé, jamais stocké", () => {
 });
 
 describe("calculerIndicateurs", () => {
-  const base = { brouillon: false, payee_le: null, echeance: "2026-11-30" };
+  const base = { brouillon: false, echeance: "2026-11-30" };
 
-  it("calcule encaissé, attente, retard, URSSAF et « tu peux te verser » en centimes", () => {
+  it("compte les paiements du mois et ce qui reste dû sur chaque facture", () => {
     const indicateurs = calculerIndicateurs(
       [
-        { ...base, montant_ttc: 1000.1, statut: "payee", payee_le: "2026-10-05T10:00:00Z" },
-        { ...base, montant_ttc: 500.2, statut: "payee", payee_le: "2026-10-31T23:30:00Z" },
-        { ...base, montant_ttc: 300, statut: "payee", payee_le: "2026-09-15T10:00:00Z" },
-        { ...base, montant_ttc: 250, statut: "en_attente" },
-        { ...base, montant_ttc: 120.55, statut: "en_attente", echeance: "2026-10-01" },
-        { ...base, montant_ttc: 999, statut: "en_attente", brouillon: true },
+        { ...base, id: "a", montant_ttc: 1000.1, statut: "payee" },
+        { ...base, id: "b", montant_ttc: 300, statut: "payee" },
+        { ...base, id: "c", montant_ttc: 250, statut: "en_attente" },
+        { ...base, id: "d", montant_ttc: 120.55, statut: "en_attente", echeance: "2026-10-01" },
+        { ...base, id: "e", montant_ttc: 999, statut: "en_attente", brouillon: true },
+      ],
+      [
+        { facture_id: "a", montant: 1000.1, paye_le: "2026-10-05" },
+        // Payée le mois précédent : hors de l'encaissé du mois
+        { facture_id: "b", montant: 300, paye_le: "2026-09-15" },
+        // Acomptes : encaissés ce mois-ci, et déduits de ce qui reste dû
+        { facture_id: "c", montant: 100, paye_le: "2026-10-10" },
+        { facture_id: "d", montant: 20.55, paye_le: "2026-10-12" },
+      ],
+      [
+        { categorie: "site", montant: 200, payee_le: "2026-10-03" },
+        { categorie: "prestataire", montant: 100.65, payee_le: "2026-10-09" },
+        // Versement personnel : hors dépenses de l'entreprise
+        { categorie: "versement", montant: 300, payee_le: "2026-10-14" },
+        // Mois précédent : ignoré
+        { categorie: "materiel", montant: 999, payee_le: "2026-09-30" },
       ],
       0.246,
       "2026-10-16"
     );
 
-    // Le paiement du 31/10 à 23 h 30 UTC tombe le 1er novembre à Paris : hors mois
-    expect(indicateurs.encaisseCeMois).toBe(1000.1);
-    expect(indicateurs.enAttente).toBe(250);
-    expect(indicateurs.enRetard).toBe(120.55);
-    expect(indicateurs.aMettreDeCote).toBe(246.02);
-    expect(indicateurs.tuPeuxTeVerser).toBe(754.08);
+    expect(indicateurs.encaisseCeMois).toBe(1120.65);
+    expect(indicateurs.depensesCeMois).toBe(300.65);
+    expect(indicateurs.dejaVerse).toBe(300);
+    expect(indicateurs.resteATeVerser).toBe(244.32);
+    expect(indicateurs.nombrePaiementsCeMois).toBe(3);
+    expect(indicateurs.enAttente).toBe(150);
+    expect(indicateurs.enRetard).toBe(100);
+    expect(indicateurs.aMettreDeCote).toBe(275.68);
+    expect(indicateurs.tuPeuxTeVerser).toBe(544.32);
     expect(indicateurs.nombreEnRetard).toBe(1);
   });
 });
@@ -108,5 +133,86 @@ describe("normaliserExtraction", () => {
     expect(extraction.champs_a_verifier).toEqual(
       expect.arrayContaining(["e-mail du client", "montant TTC", "échéance"])
     );
+  });
+});
+
+describe("dépenses et historique", () => {
+  const paiements = [
+    { facture_id: "a", montant: 500000, paye_le: "2026-12-02" },
+    { facture_id: "b", montant: 200000, paye_le: "2026-10-20" },
+    { facture_id: "c", montant: 90000, paye_le: "2025-12-31" },
+  ];
+  const depenses = [
+    { categorie: "prestataire" as const, montant: 150000, payee_le: "2026-12-05" },
+    { categorie: "site" as const, montant: 10000, payee_le: "2026-10-01" },
+    { categorie: "prestataire" as const, montant: 40000, payee_le: "2026-01-15" },
+    { categorie: "versement" as const, montant: 100000, payee_le: "2026-12-06" },
+    { categorie: "materiel" as const, montant: 70000, payee_le: "2025-11-11" },
+  ];
+
+  it("range encaissements et dépenses dans les six derniers mois, année précédente comprise", () => {
+    const historique = historiqueMensuel(paiements, depenses, "2026-02-10");
+
+    expect(historique.map((m) => m.mois)).toEqual([
+      "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02",
+    ]);
+    expect(historique[2]).toEqual({ mois: "2025-11", encaisse: 0, depenses: 70000 });
+    expect(historique[3]).toEqual({ mois: "2025-12", encaisse: 90000, depenses: 0 });
+  });
+
+  it("fait le bilan de l'année sans compter les versements dans les dépenses", () => {
+    expect(bilanAnnuel(paiements, depenses, "2026-12-09")).toEqual({
+      chiffreAffaires: 700000,
+      depenses: 200000,
+      resultat: 500000,
+      verse: 100000,
+    });
+  });
+
+  it("classe les dépenses de l'année par catégorie, de la plus lourde à la plus légère", () => {
+    expect(depensesParCategorie(depenses, "2026-12-09")).toEqual([
+      { categorie: "prestataire", montant: 190000 },
+      { categorie: "site", montant: 10000 },
+    ]);
+  });
+
+  it("enregistre en francs CFA une dépense payée en euros", () => {
+    expect(enFcfa(100, "eur")).toBe(65596);
+    expect(enFcfa(25000, "fcfa")).toBe(25000);
+  });
+});
+
+describe("répartition par paiement", () => {
+  const paiements = [
+    { facture_id: "a", montant: 200000, paye_le: "2026-12-03" },
+    { facture_id: "b", montant: 100000, paye_le: "2026-12-10" },
+    { facture_id: "c", montant: 50000, paye_le: "2026-11-28" },
+  ];
+
+  it("partage chaque paiement du mois entre l'entreprise et l'indépendant", () => {
+    expect(repartitionParPaiement(paiements, 0.246, "2026-12-15")).toEqual([
+      { facture_id: "b", paye_le: "2026-12-10", montant: 100000, pourEntreprise: 24600, pourToi: 75400 },
+      { facture_id: "a", paye_le: "2026-12-03", montant: 200000, pourEntreprise: 49200, pourToi: 150800 },
+    ]);
+  });
+
+  it("le total mis de côté est la somme des parts de chaque paiement", () => {
+    const indicateurs = calculerIndicateurs([], paiements, [], 0.246, "2026-12-15");
+
+    expect(indicateurs.aMettreDeCote).toBe(73800);
+    expect(indicateurs.tuPeuxTeVerser).toBe(226200);
+  });
+
+  it("une facture entièrement réglée ne compte plus, même si son statut n'a pas suivi", () => {
+    const indicateurs = calculerIndicateurs(
+      [{ id: "a", montant_ttc: 200000, statut: "en_attente", brouillon: false, echeance: "2026-12-01" }],
+      paiements,
+      [],
+      0.246,
+      "2026-12-15"
+    );
+
+    expect(indicateurs.nombreEnRetard).toBe(0);
+    expect(indicateurs.enRetard).toBe(0);
   });
 });

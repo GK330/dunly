@@ -4,16 +4,20 @@ import ActualisationTempsReel from "@/components/ActualisationTempsReel";
 import BadgeRelance from "@/components/BadgeRelance";
 import BoutonAction from "@/components/BoutonAction";
 import EditeurRelance from "@/components/EditeurRelance";
+import PiecesJointesRelance from "@/components/PiecesJointesRelance";
 import {
   chargerContexteRelance,
   composerRelance,
+  reglementAffiche,
   valeursDepuisBase,
 } from "@/lib/contexte-relance";
 import { formaterDate } from "@/lib/facture";
+import type { PieceJointeEnregistree } from "@/lib/pieces-jointes";
 import { signatureRelances } from "@/lib/parametres";
 import { LIBELLES_NIVEAU } from "@/lib/relances";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { estUuid } from "@/lib/validation";
+import { formaterTelephone, lienWhatsApp } from "@/lib/whatsapp";
 
 const ORIGINES = {
   ia: "Rédigée par l’IA, puis vérifiée par l’application",
@@ -36,6 +40,13 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
   const { relance, facture, parametres } = contexte;
   const modifiable = relance.statut === "brouillon" || relance.statut === "validee";
   const apercu = relance.contenu ? composerRelance(contexte) : null;
+
+  const { data: donneesPieces } = await supabase
+    .from("pieces_jointes")
+    .select("id, nom, type, taille")
+    .eq("relance_id", relance.id)
+    .order("created_at");
+  const pieces = (donneesPieces ?? []) as PieceJointeEnregistree[];
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
@@ -86,16 +97,19 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
           contenu={relance.contenu}
           niveau={relance.niveau}
           valeurs={valeursDepuisBase(facture)}
+          reglement={reglementAffiche(contexte.reglement)}
           signature={signatureRelances(parametres)}
           origine={relance.origine_contenu ? ORIGINES[relance.origine_contenu] : null}
           actions={
             <div className="flex flex-wrap gap-2">
-              <BoutonAction
-                url={`/api/relances/${relance.id}/envoyer`}
-                libelle="Valider et envoyer maintenant"
-                libelleEnCours="Envoi…"
-                confirmation={`La relance part tout de suite à ${facture.clients?.nom ?? "votre client"}${facture.clients?.email ? ` (${facture.clients.email})` : ""}.`}
-              />
+              {facture.clients?.email && (
+                <BoutonAction
+                  url={`/api/relances/${relance.id}/envoyer`}
+                  libelle="Envoyer par e-mail maintenant"
+                  libelleEnCours="Envoi…"
+                  confirmation={`La relance part tout de suite à ${facture.clients.nom} (${facture.clients.email}).`}
+                />
+              )}
               {relance.statut === "brouillon" ? (
                 <BoutonAction
                   url={`/api/relances/${relance.id}/statut`}
@@ -138,6 +152,51 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
             <pre className="mt-3 whitespace-pre-wrap font-sans [overflow-wrap:anywhere] text-stone-800">{apercu?.texte}</pre>
           </div>
         </section>
+      )}
+
+      {modifiable && relance.contenu && apercu && facture.clients?.telephone && (
+        <section className="carte mt-6 max-w-2xl p-5">
+          <h2 className="font-titre text-lg font-semibold">Relancer par WhatsApp</h2>
+          <p className="mt-1 text-sm text-stone-600">
+            WhatsApp s’ouvre sur la conversation de {facture.clients.nom} (
+            {formaterTelephone(facture.clients.telephone)}) avec le texte enregistré ci-dessus. Vous
+            l’envoyez vous-même, puis vous le signalez ici.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a
+              href={lienWhatsApp(facture.clients.telephone, apercu.texte)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`btn ${facture.clients.email ? "btn-secondaire" : "btn-primaire"}`}
+            >
+              1. Ouvrir WhatsApp
+            </a>
+            <BoutonAction
+              url={`/api/relances/${relance.id}/statut`}
+              corps={{ statut: "envoyee" }}
+              libelle="2. C’est envoyé"
+              libelleEnCours="Enregistrement…"
+              confirmation="La relance sera marquée comme envoyée aujourd’hui, et la suivante sera calculée à partir de cette date."
+              succes="Relance marquée comme envoyée."
+              variante="secondaire"
+            />
+          </div>
+        </section>
+      )}
+
+      {modifiable && relance.contenu && !facture.clients?.email && !facture.clients?.telephone && (
+        <p className="mt-6 max-w-2xl alerte alerte-erreur">
+          Ce client n’a ni e-mail ni téléphone : ajoutez-en un sur sa fiche pour pouvoir le relancer.
+        </p>
+      )}
+
+      {relance.contenu && relance.statut !== "annulee" && facture.clients?.email && (
+        <PiecesJointesRelance
+          relanceId={relance.id}
+          pieces={pieces}
+          joindreFacture={facture.fichier_chemin ? relance.joindre_facture : null}
+          modifiable={modifiable}
+        />
       )}
     </main>
   );

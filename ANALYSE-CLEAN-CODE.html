@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyse clean code du projet</title>
+<meta name="claude:search" content="Rapport d'analyse clean code d'un projet TypeScript : nommage, taille des fonctions et des fichiers, commentaires, nombre d'arguments. Page à lire, avec cartes de verdict, graphiques en barres, schémas avant/après, tableaux de corrections proposées et un ordre de correction en six étapes.">
+<style>
+  :root {
+    --fond: #faf8f5; --carte: #ffffff; --texte: #1f1b16; --doux: #6b635a; --trait: #e6e0d8;
+    --accent: #c2570c; --accent-clair: #f6dcc6; --barre: #c2570c; --barre-pale: #e9b48c;
+    --bon: #1f7a4d; --bon-fond: #e3f3ea; --moyen: #96650a; --moyen-fond: #fbf0d3; --mauvais: #b3261e; --mauvais-fond: #fbe4e2;
+    --code: #f1ece5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #17140f; --carte: #211d17; --texte: #f1ebe3; --doux: #a89e92; --trait: #3a332a;
+      --accent: #f0935a; --accent-clair: #4a2c17; --barre: #e58a50; --barre-pale: #8a5433;
+      --bon: #6fd3a0; --bon-fond: #173326; --moyen: #f0c35c; --moyen-fond: #3a2e10; --mauvais: #ff9b93; --mauvais-fond: #401c19;
+      --code: #2c261e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; }
+  h2 { font-size: 1.45rem; margin: 56px 0 12px; padding-top: 16px; border-top: 2px solid var(--trait); }
+  h3 { font-size: 1.08rem; margin: 28px 0 10px; }
+  p { margin: 0 0 12px; }
+  .intro { color: var(--doux); max-width: 70ch; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font: 0.86em Consolas, monospace; overflow-wrap: anywhere; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--trait); background: var(--carte); padding: 5px 12px; border-radius: 999px; font-size: 0.9rem; }
+  nav a:hover { border-color: var(--accent); }
+  .carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+  .grille { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .verdict { margin: 0; }
+  .verdict h3 { margin: 0 0 6px; font-size: 1rem; }
+  .verdict .chiffre { font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+  .verdict .legende { color: var(--doux); font-size: 0.88rem; margin: 2px 0 10px; }
+  .etat { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+  .etat.bon { background: var(--bon-fond); color: var(--bon); }
+  .etat.moyen { background: var(--moyen-fond); color: var(--moyen); }
+  .etat.mauvais { background: var(--mauvais-fond); color: var(--mauvais); }
+  .regles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); padding: 0; margin: 14px 0; list-style: none; counter-reset: r; }
+  .regles li { counter-increment: r; background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 12px 14px; font-size: 0.93rem; }
+  .regles li::before { content: counter(r); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 0.85rem; margin-right: 8px; }
+  .regles b { display: inline; }
+  /* graphiques en barres */
+  .barres { display: grid; gap: 6px; margin: 6px 0 0; }
+  .ligne-barre { display: grid; grid-template-columns: minmax(130px, 250px) 1fr 62px; gap: 10px; align-items: center; font-size: 0.88rem; }
+  .ligne-barre .nom { overflow-wrap: anywhere; }
+  .ligne-barre .nom small { display: block; color: var(--doux); font-size: 0.78rem; }
+  .piste { height: 16px; }
+  .barre { height: 100%; background: var(--barre); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .barre.pale { background: var(--barre-pale); }
+  .ligne-barre .valeur { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .titre-graphique { font-weight: 600; margin: 0 0 2px; }
+  .note-graphique { color: var(--doux); font-size: 0.85rem; margin: 0 0 12px; }
+  .legende-barres { display: flex; gap: 16px; font-size: 0.82rem; color: var(--doux); margin-top: 10px; }
+  .legende-barres i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  /* schémas */
+  .schema { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
+  .schema .fleche { font-size: 1.6rem; color: var(--accent); text-align: center; }
+  .colonne h4 { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--doux); }
+  .bloc { border: 1px solid var(--trait); border-radius: 8px; padding: 8px 12px; margin: 6px 0; font-size: 0.88rem; background: var(--fond); }
+  .bloc.gros { border: 2px solid var(--mauvais); background: var(--mauvais-fond); padding: 14px; }
+  .bloc.gros ul { margin: 8px 0 0; padding-left: 18px; }
+  .bloc.chef { border: 2px solid var(--accent); background: var(--accent-clair); font-weight: 600; }
+  .bloc small { color: var(--doux); display: block; }
+  .sous { margin-left: 22px; border-left: 2px solid var(--trait); padding-left: 12px; }
+  @media (max-width: 700px) { .schema { grid-template-columns: 1fr; } .schema .fleche { transform: rotate(90deg); } }
+  /* tableaux */
+  .defile { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.89rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+  th { color: var(--doux); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .avant { color: var(--mauvais); } .apres { color: var(--bon); }
+  .exemple { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .exemple pre { margin: 0; background: var(--code); border-radius: 8px; padding: 12px; font: 0.82rem/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .exemple h4 { margin: 0 0 6px; font-size: 0.85rem; }
+  @media (max-width: 700px) { .exemple { grid-template-columns: 1fr; } }
+  /* étapes */
+  .etapes { list-style: none; padding: 0; margin: 14px 0; counter-reset: e; }
+  .etapes li { counter-increment: e; position: relative; padding: 0 0 18px 48px; border-left: 2px solid var(--trait); margin-left: 16px; }
+  .etapes li:last-child { border-left-color: transparent; }
+  .etapes li::before { content: counter(e); position: absolute; left: -17px; top: -2px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .etapes .pastilles { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .a-retenir { border-left: 4px solid var(--accent); background: var(--accent-clair); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Analyse « clean code » du projet</h1>
+<p class="intro">Ce document relève les endroits où le code ne respecte pas quatre règles, et propose une correction pour chacun. Rien n'a été modifié dans le code : c'est une analyse et une liste de propositions.</p>
+
+<ol class="regles">
+  <li><b>Nommage</b> : une variable ou une classe porte un nom, une fonction porte un verbe. Pas de nom court ni fourre-tout.</li>
+  <li><b>Taille</b> : une fonction, une classe ou un fichier est court et ne fait qu'une chose.</li>
+  <li><b>Commentaires</b> : pas de commentaire inutile ; le code s'explique par ses noms.</li>
+  <li><b>Arguments</b> : 2 ou 3 arguments au maximum par fonction.</li>
+</ol>
+
+<nav>
+  <a href="#resume">Résumé</a>
+  <a href="#nommage">1. Nommage</a>
+  <a href="#taille">2. Taille</a>
+  <a href="#commentaires">3. Commentaires</a>
+  <a href="#arguments">4. Arguments</a>
+  <a href="#ordre">Ordre de correction</a>
+</nav>
+
+<h2 id="resume">Résumé</h2>
+<p><b>Méthode.</b> Les chiffres viennent d'un script qui lit tout <code>src/</code> avec le compilateur TypeScript : 139 fichiers, 14 916 lignes, 379 fonctions nommées. Les dossiers <code>kokonutui</code> et <code>reactbits</code> sont exclus des constats : ce sont des composants copiés de bibliothèques.</p>
+
+<div class="grille">
+  <div class="carte verdict">
+    <h3>1. Nommage</h3>
+    <div class="chiffre">≈ 40</div>
+    <div class="legende">fonctions sans verbe, et ≈ 55 variables d'une lettre</div>
+    <span class="etat moyen">◐ Partiellement respectée</span>
+  </div>
+  <div class="carte verdict">
+    <h3>2. Taille</h3>
+    <div class="chiffre">60</div>
+    <div class="legende">fonctions de plus de 50 lignes, dont 29 de plus de 100</div>
+    <span class="etat mauvais">✕ Non respectée</span>
+  </div>
+  <div class="carte verdict">
+    <h3>3. Commentaires</h3>
+    <div class="chiffre">3,7 %</div>
+    <div class="legende">du code est du commentaire (10 % dans <code>src/lib</code>)</div>
+    <span class="etat bon">✓ Plutôt respectée</span>
+  </div>
+  <div class="carte verdict">
+    <h3>4. Arguments</h3>
+    <div class="chiffre">7</div>
+    <div class="legende">fonctions à 4 ou 5 arguments ; 32 à 3 arguments</div>
+    <span class="etat bon">✓ Presque respectée</span>
+  </div>
+</div>
+
+<div class="a-retenir">Le problème principal est la <b>taille des fonctions</b>. Les trois autres règles demandent des corrections locales.</div>
+
+<!-- ===================== NOMMAGE ===================== -->
+<h2 id="nommage">1. Nommage</h2>
+
+<h3>Ce qui est respecté</h3>
+<ul>
+  <li>Les noms sont en français, complets et cohérents : <code>calculerReglement</code>, <code>envoyerRelance</code>, <code>composerEmailFacture</code>.</li>
+  <li>Les fonctions qui répondent oui ou non commencent par <code>est</code> : <code>estUuid</code>, <code>estExpire</code>, <code>estRelancable</code>.</li>
+  <li>Les 4 classes sont des noms : <code>ErreurIA</code>, <code>ErreurMessagerie</code>, <code>ErreurValidation</code>, <code>ErreurDefinitive</code>.</li>
+  <li>Aucun <code>service</code>, <code>handler</code> ni <code>manager</code> dans le code du projet.</li>
+</ul>
+
+<h3>Fonctions nommées par un nom au lieu d'un verbe</h3>
+<div class="carte defile">
+<table>
+<tr><th>Nom actuel</th><th>Fichier</th><th>Nom proposé</th></tr>
+<tr><td class="avant"><code>identifiants</code></td><td><code>src/app/api/clients/[id]/message/route.ts:21</code></td><td class="apres"><code>lireIdentifiants</code></td></tr>
+<tr><td class="avant"><code>texteObligatoire</code>, <code>texteLimite</code>, <code>texteFacultatif</code>, <code>texte</code></td><td><code>src/lib/validation.ts:14</code>, <code>src/app/api/parametres/route.ts:6</code>, <code>…/message/redaction/route.ts:23</code>, <code>src/lib/extraction.ts:55</code></td><td class="apres"><code>lireTexteObligatoire</code>, <code>lireTexteLimite</code>, <code>lireTexteFacultatif</code>, <code>lireTexte</code></td></tr>
+<tr><td class="avant"><code>bilanClient</code></td><td><code>src/lib/fiche-client.ts:28</code></td><td class="apres"><code>calculerBilanClient</code></td></tr>
+<tr><td class="avant"><code>historiqueMensuel</code>, <code>bilanAnnuel</code>, <code>depensesParCategorie</code>, <code>repartitionParPaiement</code></td><td><code>src/lib/tableau-de-bord.ts</code></td><td class="apres"><code>calculerHistoriqueMensuel</code>, <code>calculerBilanAnnuel</code>, <code>regrouperDepensesParCategorie</code>, <code>repartirParPaiement</code></td></tr>
+<tr><td class="avant"><code>numeroAutomatique</code>, <code>pdfDuDocument</code></td><td><code>src/lib/documents.ts:87</code>, <code>:106</code></td><td class="apres"><code>attribuerNumero</code>, <code>genererPdfDuDocument</code></td></tr>
+<tr><td class="avant"><code>donneesDuRecu</code>, <code>dernierNumeroRecu</code></td><td><code>src/lib/recu-serveur.ts:67</code>, <code>:56</code></td><td class="apres"><code>rassemblerDonneesDuRecu</code>, <code>chercherDernierNumeroRecu</code></td></tr>
+<tr><td class="avant"><code>niveauDu</code>, <code>niveauAPreparer</code>, <code>scoreDeRisque</code></td><td><code>src/lib/relances.ts:33</code>, <code>:46</code>, <code>:71</code></td><td class="apres"><code>determinerNiveauDu</code>, <code>determinerNiveauAPreparer</code>, <code>calculerScoreDeRisque</code></td></tr>
+<tr><td class="avant"><code>joursEntre</code>, <code>joursDeRetard</code>, <code>statutAffiche</code></td><td><code>src/lib/facture.ts:62</code>, <code>:83</code>, <code>:73</code></td><td class="apres"><code>compterJoursEntre</code>, <code>compterJoursDeRetard</code>, <code>determinerStatutAffiche</code></td></tr>
+<tr><td class="avant"><code>totalLigne</code>, <code>totalLignes</code>, <code>numeroSuivant</code></td><td><code>src/lib/lignes.ts:22</code>, <code>:90</code></td><td class="apres"><code>calculerTotalLigne</code>, <code>calculerTotalLignes</code>, <code>calculerNumeroSuivant</code></td></tr>
+<tr><td class="avant"><code>nombres</code>, <code>nombresInconnus</code></td><td><code>src/lib/message-libre.ts:36</code></td><td class="apres"><code>extraireNombres</code>, <code>trouverNombresInconnus</code></td></tr>
+<tr><td class="avant"><code>lienWhatsApp</code>, <code>messageWhatsAppDevis</code>, <code>messageWhatsAppFacture</code></td><td><code>src/lib/whatsapp.ts:40</code>, <code>src/lib/devis.ts:82</code>, <code>src/lib/envoi-facture.ts:55</code></td><td class="apres"><code>construireLienWhatsApp</code>, <code>composerMessageWhatsAppDevis</code>, <code>composerMessageWhatsAppFacture</code></td></tr>
+<tr><td class="avant"><code>extension</code>, <code>cellule</code>, <code>abscisse</code></td><td><code>src/lib/taches/envoyer-rappels.ts:43</code>, <code>src/lib/export-comptable.ts:27</code>, <code>src/components/GraphiquesTableauDeBord.tsx:45</code></td><td class="apres"><code>choisirExtension</code>, <code>formaterCellule</code>, <code>calculerAbscisse</code></td></tr>
+</table>
+</div>
+
+<h3>Noms trop vagues ou fourre-tout</h3>
+<div class="carte defile">
+<table>
+<tr><th>Nom</th><th>Où</th><th>Problème</th><th>Proposition</th></tr>
+<tr><td><code>utils.ts</code></td><td><code>src/lib/utils.ts</code></td><td>fichier fourre-tout par son nom (il ne contient que <code>cn</code>)</td><td><code>src/lib/classes-css.ts</code></td></tr>
+<tr><td><code>cn</code></td><td><code>src/lib/utils.ts:5</code></td><td>abréviation</td><td><code>fusionnerClasses</code> (nom venu de la bibliothèque d'interface : priorité basse)</td></tr>
+<tr><td><code>traiterReponse</code></td><td><code>src/lib/taches/traiter-reponse.ts:17</code></td><td>« traiter » ne dit pas ce qui est fait</td><td>trois fonctions après découpage : classer, appliquer l'action, notifier</td></tr>
+<tr><td><code>nettoyer</code></td><td><code>src/lib/recu-pdf.ts:19</code></td><td>ne dit pas ce qui est nettoyé</td><td><code>remplacerCaracteresInconnus</code></td></tr>
+<tr><td><code>telecharger</code></td><td><code>src/lib/charger-pieces-jointes.ts:7</code> et <code>src/lib/taches/envoyer-rappels.ts:37</code></td><td>deux fonctions identiques dans deux fichiers</td><td>une seule fonction partagée <code>telechargerFichier</code></td></tr>
+<tr><td><code>Options</code></td><td><code>src/lib/taches/envoyer-rappels.ts:30</code></td><td>type générique</td><td><code>FiltreRappels</code></td></tr>
+<tr><td><code>Contexte</code></td><td>10 routes (ex. <code>src/app/api/factures/[id]/route.ts:8</code>)</td><td>même type recopié 10 fois sous un nom générique</td><td>un seul type partagé <code>ParametresRoute</code></td></tr>
+<tr><td><code>donnees</code></td><td>16 composants (<code>const donnees = await reponse.json()</code>)</td><td>ne dit pas ce que contient la réponse</td><td><code>reponseApi</code> ou le nom du contenu</td></tr>
+<tr><td><code>data</code>, <code>error</code></td><td>appels Supabase (ex. <code>src/lib/taches/envoyer-rappels.ts:72</code>)</td><td>anglais et générique</td><td><code>const { data: factures, error: erreurLecture }</code></td></tr>
+<tr><td><code>charge</code></td><td><code>src/app/api/clients/[id]/message/route.ts:108</code></td><td>ambigu</td><td><code>paiementCharge</code></td></tr>
+<tr><td><code>identifiants</code> (booléen)</td><td><code>src/lib/messagerie.ts:116</code></td><td>un booléen qui porte un nom de liste</td><td><code>estErreurIdentifiants</code></td></tr>
+<tr><td><code>du</code></td><td><code>src/lib/relances.ts:51</code></td><td>deux lettres, ambigu</td><td><code>niveauDu</code></td></tr>
+</table>
+</div>
+<p>Acceptés tels quels : <code>Props</code> dans 11 composants (convention React) et <code>POST</code>, <code>GET</code>, <code>PATCH</code>, <code>PUT</code>, <code>DELETE</code> (noms imposés par Next.js).</p>
+
+<h3>Variables d'une seule lettre</h3>
+<div class="carte">
+  <p class="titre-graphique">Nombre de variables par lettre</p>
+  <p class="note-graphique">Code du projet et bibliothèques copiées confondus. <code>e</code> est le paramètre des gestionnaires d'événements dans les formulaires.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="e : 61 variables"><span class="nom"><code>e</code> <small>événement</small></span><div class="piste"><div class="barre pale" style="width:100%"></div></div><span class="valeur">61</span></div>
+    <div class="ligne-barre" title="t : 12 variables"><span class="nom"><code>t</code></span><div class="piste"><div class="barre" style="width:19.7%"></div></div><span class="valeur">12</span></div>
+    <div class="ligne-barre" title="b : 9 variables"><span class="nom"><code>b</code> <small>tris</small></span><div class="piste"><div class="barre" style="width:14.8%"></div></div><span class="valeur">9</span></div>
+    <div class="ligne-barre" title="f : 8 variables"><span class="nom"><code>f</code> <small>facture</small></span><div class="piste"><div class="barre" style="width:13.1%"></div></div><span class="valeur">8</span></div>
+    <div class="ligne-barre" title="r : 8 variables"><span class="nom"><code>r</code> <small>relance</small></span><div class="piste"><div class="barre" style="width:13.1%"></div></div><span class="valeur">8</span></div>
+    <div class="ligne-barre" title="a : 7 variables"><span class="nom"><code>a</code> <small>tris</small></span><div class="piste"><div class="barre" style="width:11.5%"></div></div><span class="valeur">7</span></div>
+    <div class="ligne-barre" title="d : 7 variables"><span class="nom"><code>d</code> <small>dépense</small></span><div class="piste"><div class="barre" style="width:11.5%"></div></div><span class="valeur">7</span></div>
+    <div class="ligne-barre" title="m : 4 variables"><span class="nom"><code>m</code> <small>mois</small></span><div class="piste"><div class="barre" style="width:6.6%"></div></div><span class="valeur">4</span></div>
+  </div>
+  <div class="legende-barres"><span><i style="background:var(--barre)"></i>à renommer</span><span><i style="background:var(--barre-pale)"></i>usage courant en React, priorité basse</span></div>
+</div>
+<div class="carte defile">
+<table>
+<tr><th>Lettre</th><th>Où</th><th>Proposition</th></tr>
+<tr><td><code>f</code></td><td><code>src/app/tableau-de-bord/page.tsx:102-131</code>, <code>src/app/factures/page.tsx:34</code>, <code>src/lib/tournee-relances.ts:63</code></td><td><code>facture</code></td></tr>
+<tr><td><code>r</code></td><td><code>src/lib/tournee-relances.ts:78-87</code>, <code>:181</code></td><td><code>relance</code></td></tr>
+<tr><td><code>a</code>, <code>b</code></td><td>tris dans <code>src/lib/tableau-de-bord.ts:152</code>, <code>:252</code>, <code>src/lib/export-comptable.ts:65</code></td><td><code>premier</code>, <code>second</code></td></tr>
+<tr><td><code>d</code>, <code>m</code>, <code>t</code>, <code>p</code></td><td><code>src/lib/export-comptable.ts:71</code>, <code>src/components/GraphiquesTableauDeBord.tsx:76</code>, <code>:233</code>, <code>src/lib/recu-serveur.ts:49</code></td><td><code>depense</code>, <code>mois</code>, <code>totalCategorie</code>, <code>paiement</code></td></tr>
+</table>
+</div>
+<p>Acceptables tels quels : <code>x</code> et <code>y</code> pour des coordonnées dans les PDF, <code>i</code> pour un indice de boucle.</p>
+
+<!-- ===================== TAILLE ===================== -->
+<h2 id="taille">2. Taille des fonctions et des fichiers</h2>
+<p>C'est la règle la moins respectée.</p>
+
+<div class="carte">
+  <p class="titre-graphique">Répartition des 379 fonctions selon leur longueur</p>
+  <p class="note-graphique">Nombre de fonctions par tranche de lignes.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="20 lignes ou moins : 220 fonctions"><span class="nom">20 lignes ou moins</span><div class="piste"><div class="barre pale" style="width:100%"></div></div><span class="valeur">220</span></div>
+    <div class="ligne-barre" title="21 à 50 lignes : 99 fonctions"><span class="nom">21 à 50 lignes</span><div class="piste"><div class="barre pale" style="width:45%"></div></div><span class="valeur">99</span></div>
+    <div class="ligne-barre" title="51 à 100 lignes : 31 fonctions"><span class="nom">51 à 100 lignes</span><div class="piste"><div class="barre" style="width:14.1%"></div></div><span class="valeur">31</span></div>
+    <div class="ligne-barre" title="Plus de 100 lignes : 29 fonctions"><span class="nom">plus de 100 lignes</span><div class="piste"><div class="barre" style="width:13.2%"></div></div><span class="valeur">29</span></div>
+  </div>
+  <div class="legende-barres"><span><i style="background:var(--barre)"></i>trop longues (60 fonctions)</span><span><i style="background:var(--barre-pale)"></i>acceptables</span></div>
+</div>
+
+<div class="carte">
+  <p class="titre-graphique">Les 15 fonctions les plus longues du projet</p>
+  <p class="note-graphique">Longueur en lignes.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="DetailFacture : 457 lignes"><span class="nom"><code>DetailFacture</code><small>app/factures/[id]/page.tsx</small></span><div class="piste"><div class="barre" style="width:100%"></div></div><span class="valeur">457</span></div>
+    <div class="ligne-barre" title="FormulaireMessage : 329 lignes"><span class="nom"><code>FormulaireMessage</code><small>components/FormulaireMessage.tsx</small></span><div class="piste"><div class="barre" style="width:72%"></div></div><span class="valeur">329</span></div>
+    <div class="ligne-barre" title="EditeurDocument : 313 lignes"><span class="nom"><code>EditeurDocument</code><small>components/EditeurDocument.tsx</small></span><div class="piste"><div class="barre" style="width:68.5%"></div></div><span class="valeur">313</span></div>
+    <div class="ligne-barre" title="TableauDeBord : 299 lignes"><span class="nom"><code>TableauDeBord</code><small>app/tableau-de-bord/page.tsx</small></span><div class="piste"><div class="barre" style="width:65.4%"></div></div><span class="valeur">299</span></div>
+    <div class="ligne-barre" title="DetailClient : 219 lignes"><span class="nom"><code>DetailClient</code><small>app/clients/[id]/page.tsx</small></span><div class="piste"><div class="barre" style="width:47.9%"></div></div><span class="valeur">219</span></div>
+    <div class="ligne-barre" title="DetailDevis : 218 lignes"><span class="nom"><code>DetailDevis</code><small>app/devis/[id]/page.tsx</small></span><div class="piste"><div class="barre" style="width:47.7%"></div></div><span class="valeur">218</span></div>
+    <div class="ligne-barre" title="EditeurRelance : 212 lignes"><span class="nom"><code>EditeurRelance</code><small>components/EditeurRelance.tsx</small></span><div class="piste"><div class="barre" style="width:46.4%"></div></div><span class="valeur">212</span></div>
+    <div class="ligne-barre" title="FormulaireParametres : 184 lignes"><span class="nom"><code>FormulaireParametres</code><small>components/FormulaireParametres.tsx</small></span><div class="piste"><div class="barre" style="width:40.3%"></div></div><span class="valeur">184</span></div>
+    <div class="ligne-barre" title="DetailRelance : 176 lignes"><span class="nom"><code>DetailRelance</code><small>app/relances/[id]/page.tsx</small></span><div class="piste"><div class="barre" style="width:38.5%"></div></div><span class="valeur">176</span></div>
+    <div class="ligne-barre" title="FormulaireFacture : 166 lignes"><span class="nom"><code>FormulaireFacture</code><small>components/FormulaireFacture.tsx</small></span><div class="piste"><div class="barre" style="width:36.3%"></div></div><span class="valeur">166</span></div>
+    <div class="ligne-barre" title="PaiementsFacture : 166 lignes"><span class="nom"><code>PaiementsFacture</code><small>components/PaiementsFacture.tsx</small></span><div class="piste"><div class="barre" style="width:36.3%"></div></div><span class="valeur">166</span></div>
+    <div class="ligne-barre" title="POST (message) : 164 lignes"><span class="nom"><code>POST</code><small>api/clients/[id]/message/route.ts</small></span><div class="piste"><div class="barre" style="width:35.9%"></div></div><span class="valeur">164</span></div>
+    <div class="ligne-barre" title="PiecesJointesRelance : 162 lignes"><span class="nom"><code>PiecesJointesRelance</code><small>components/PiecesJointesRelance.tsx</small></span><div class="piste"><div class="barre" style="width:35.4%"></div></div><span class="valeur">162</span></div>
+    <div class="ligne-barre" title="GraphiqueEntreesDepenses : 157 lignes"><span class="nom"><code>GraphiqueEntreesDepenses</code><small>components/GraphiquesTableauDeBord.tsx</small></span><div class="piste"><div class="barre" style="width:34.4%"></div></div><span class="valeur">157</span></div>
+    <div class="ligne-barre" title="genererPdfDocument : 146 lignes"><span class="nom"><code>genererPdfDocument</code><small>lib/document-pdf.ts</small></span><div class="piste"><div class="barre" style="width:31.9%"></div></div><span class="valeur">146</span></div>
+  </div>
+</div>
+
+<h3>Pages et composants : une seule fonction fait tout</h3>
+<p>Exemple avec la page de détail d'une facture. Le même découpage s'applique aux autres pages.</p>
+<div class="carte schema">
+  <div class="colonne">
+    <h4>Aujourd'hui</h4>
+    <div class="bloc gros"><b><code>DetailFacture</code> — 457 lignes</b>
+      <ul>
+        <li>lit la base</li>
+        <li>calcule le règlement</li>
+        <li>affiche l'en-tête</li>
+        <li>affiche les lignes</li>
+        <li>affiche les paiements</li>
+        <li>affiche les relances</li>
+      </ul>
+    </div>
+  </div>
+  <div class="fleche">→</div>
+  <div class="colonne">
+    <h4>Proposé</h4>
+    <div class="bloc chef"><code>DetailFacture</code><small>30 à 50 lignes : charge puis assemble</small></div>
+    <div class="sous">
+      <div class="bloc"><code>chargerDetailFacture(supabase, id)</code><small>toutes les lectures en base</small></div>
+      <div class="bloc"><code>EnTeteFacture</code></div>
+      <div class="bloc"><code>LignesFacture</code></div>
+      <div class="bloc"><code>PaiementsFacture</code> <small>existe déjà</small></div>
+      <div class="bloc"><code>HistoriqueRelances</code></div>
+    </div>
+  </div>
+</div>
+<p>Pour les formulaires (<code>FormulaireMessage</code>, <code>EditeurDocument</code>, <code>EditeurRelance</code>), sortir l'état et les appels réseau dans un hook, par exemple <code>useFormulaireMessage</code>. Le composant ne garde que l'affichage.</p>
+
+<h3>Routes et tâches : validation, base, fichiers et e-mail mélangés</h3>
+<p>Exemple avec la route qui envoie un message libre à un client.</p>
+<div class="carte schema">
+  <div class="colonne">
+    <h4>Aujourd'hui</h4>
+    <div class="bloc gros"><b><code>POST</code> — 164 lignes</b>
+      <ul>
+        <li>vérifie la connexion et le client</li>
+        <li>lit le formulaire</li>
+        <li>« 1. » télécharge les factures</li>
+        <li>« 2. » génère les reçus</li>
+        <li>« 3. » télécharge le RIB</li>
+        <li>« 4. » lit les fichiers ajoutés</li>
+        <li>vérifie la taille totale</li>
+        <li>envoie l'e-mail</li>
+      </ul>
+    </div>
+  </div>
+  <div class="fleche">→</div>
+  <div class="colonne">
+    <h4>Proposé</h4>
+    <div class="bloc chef"><code>POST</code><small>lit la requête, appelle, répond</small></div>
+    <div class="sous">
+      <div class="bloc chef"><code>envoyerMessageLibre(…)</code><small>enchaîne les étapes</small></div>
+      <div class="sous">
+        <div class="bloc"><code>joindreFactures</code></div>
+        <div class="bloc"><code>joindreRecus</code></div>
+        <div class="bloc"><code>joindreRib</code> <small>partagée avec les rappels</small></div>
+        <div class="bloc"><code>joindreFichiersAjoutes</code></div>
+        <div class="bloc"><code>verifierTailleTotale</code></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="carte defile">
+<table>
+<tr><th>Fonction</th><th>Fichier</th><th>Lignes</th><th>Découpage proposé</th></tr>
+<tr><td><code>genererPdfDocument</code></td><td><code>src/lib/document-pdf.ts:53</code></td><td class="n">146</td><td><code>dessinerEnTete</code>, <code>dessinerLignes</code>, <code>dessinerTotaux</code>, <code>dessinerPied</code></td></tr>
+<tr><td><code>envoyerRappelsEcheance</code></td><td><code>src/lib/taches/envoyer-rappels.ts:49</code></td><td class="n">126</td><td><code>chercherFacturesARappeler</code>, <code>reserverRappel</code>, <code>rassemblerPiecesJointes</code>, <code>envoyerRappel</code>, <code>annulerReservation</code></td></tr>
+<tr><td><code>genererPdfRecu</code></td><td><code>src/lib/recu-pdf.ts:69</code></td><td class="n">112</td><td>même découpage que le PDF de document</td></tr>
+<tr><td><code>POST</code> (rédaction)</td><td><code>src/app/api/clients/[id]/message/redaction/route.ts:32</code></td><td class="n">108</td><td><code>lireDemandeRedaction</code>, <code>rassemblerContexteClient</code>, puis <code>redigerMessage</code></td></tr>
+<tr><td><code>analyserFacture</code></td><td><code>src/lib/taches/analyser-facture.ts:58</code></td><td class="n">104</td><td><code>telechargerPdf</code>, <code>extraireDonnees</code>, <code>enregistrerAnalyse</code></td></tr>
+<tr><td><code>POST</code> (envoi de facture)</td><td><code>src/app/api/factures/[id]/envoi/route.ts:27</code></td><td class="n">103</td><td><code>chargerFactureAEnvoyer</code>, <code>preparerEnvoi</code>, <code>envoyer</code>, <code>marquerEnvoyee</code></td></tr>
+<tr><td><code>traiterReponse</code></td><td><code>src/lib/taches/traiter-reponse.ts:17</code></td><td class="n">102</td><td><code>classer</code>, <code>appliquerAction</code>, <code>notifier</code></td></tr>
+<tr><td><code>preparerRelances</code></td><td><code>src/lib/tournee-relances.ts:33</code></td><td class="n">93</td><td><code>chercherFacturesEnRetard</code>, <code>estARelancer</code>, <code>creerRelance</code></td></tr>
+<tr><td><code>calculerIndicateurs</code></td><td><code>src/lib/tableau-de-bord.ts:36</code></td><td class="n">83</td><td><code>calculerEncaissements</code>, <code>calculerAttenteEtRetards</code>, <code>calculerVersement</code></td></tr>
+<tr><td><code>POST</code> (paiement)</td><td><code>src/app/api/factures/[id]/paiements/route.ts:38</code></td><td class="n">79</td><td><code>enregistrerPaiement</code> (règles) séparé de la route</td></tr>
+</table>
+</div>
+
+<div class="a-retenir">
+  <b>Code en double.</b> Le code du RIB (nom du fichier, extension, téléchargement) est écrit deux fois : <code>src/app/api/clients/[id]/message/route.ts:125-144</code> et <code>src/lib/taches/envoyer-rappels.ts:130-137</code>. Proposition : une seule fonction <code>chargerPieceJointeRib(supabase, parametres)</code>.
+</div>
+<p>Ce découpage rejoint la proposition de <code>STRATEGIE-TESTS.md</code> : sortir les règles des routes rend le code à la fois plus court et testable.</p>
+
+<h3>Fichiers trop longs</h3>
+<div class="carte">
+  <p class="titre-graphique">Les fichiers les plus longs du projet</p>
+  <p class="note-graphique">Longueur en lignes.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="app/factures/[id]/page.tsx : 501 lignes"><span class="nom"><code>app/factures/[id]/page.tsx</code><small>découper en blocs</small></span><div class="piste"><div class="barre" style="width:100%"></div></div><span class="valeur">501</span></div>
+    <div class="ligne-barre" title="app/tableau-de-bord/page.tsx : 375 lignes"><span class="nom"><code>app/tableau-de-bord/page.tsx</code><small>découper en blocs</small></span><div class="piste"><div class="barre" style="width:74.9%"></div></div><span class="valeur">375</span></div>
+    <div class="ligne-barre" title="components/EditeurDocument.tsx : 366 lignes"><span class="nom"><code>components/EditeurDocument.tsx</code><small>hook + composant LigneDocument</small></span><div class="piste"><div class="barre" style="width:73.1%"></div></div><span class="valeur">366</span></div>
+    <div class="ligne-barre" title="components/FormulaireMessage.tsx : 359 lignes"><span class="nom"><code>components/FormulaireMessage.tsx</code><small>hook + composant ChoixPiecesJointes</small></span><div class="piste"><div class="barre" style="width:71.7%"></div></div><span class="valeur">359</span></div>
+    <div class="ligne-barre" title="lib/relances.ts : 298 lignes"><span class="nom"><code>lib/relances.ts</code><small>3 fichiers : niveaux, vérification, e-mail</small></span><div class="piste"><div class="barre" style="width:59.5%"></div></div><span class="valeur">298</span></div>
+    <div class="ligne-barre" title="lib/tableau-de-bord.ts : 254 lignes"><span class="nom"><code>lib/tableau-de-bord.ts</code><small>séparer mois courant et historique</small></span><div class="piste"><div class="barre" style="width:50.7%"></div></div><span class="valeur">254</span></div>
+  </div>
+</div>
+<p><b>Classes.</b> Rien à signaler : le projet n'a que 4 classes d'erreur de quelques lignes.</p>
+
+<!-- ===================== COMMENTAIRES ===================== -->
+<h2 id="commentaires">3. Commentaires</h2>
+
+<h3>Ce qui est respecté</h3>
+<p>548 lignes de commentaires sur 14 916, soit 3,7 %. Les pages et composants n'en ont presque aucun. La plupart expliquent une raison que le code ne peut pas dire. Exemples à garder :</p>
+<ul>
+  <li><code>src/lib/taches/envoyer-rappels.ts:108</code> : « si deux traitements tournent en même temps, un seul envoie le rappel » ;</li>
+  <li><code>src/lib/relances.ts:117</code> : pourquoi les dates relatives sont refusées ;</li>
+  <li><code>src/lib/relances.ts:273</code> : pourquoi le client est appelé par son nom.</li>
+</ul>
+
+<div class="carte">
+  <p class="titre-graphique">Les fichiers les plus commentés</p>
+  <p class="note-graphique">Part des lignes de commentaires dans le fichier. Moyenne du projet : 3,7 %.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="lib/whatsapp.ts : 24 %"><span class="nom"><code>lib/whatsapp.ts</code></span><div class="piste"><div class="barre" style="width:100%"></div></div><span class="valeur">24 %</span></div>
+    <div class="ligne-barre" title="lib/message-libre.ts : 20 %"><span class="nom"><code>lib/message-libre.ts</code></span><div class="piste"><div class="barre" style="width:83%"></div></div><span class="valeur">20 %</span></div>
+    <div class="ligne-barre" title="lib/parametres.ts : 15 %"><span class="nom"><code>lib/parametres.ts</code></span><div class="piste"><div class="barre" style="width:62.5%"></div></div><span class="valeur">15 %</span></div>
+    <div class="ligne-barre" title="lib/taches/analyser-facture.ts : 14 %"><span class="nom"><code>lib/taches/analyser-facture.ts</code></span><div class="piste"><div class="barre" style="width:58%"></div></div><span class="valeur">14 %</span></div>
+    <div class="ligne-barre" title="lib/taches/envoyer-relance.ts : 13 %"><span class="nom"><code>lib/taches/envoyer-relance.ts</code></span><div class="piste"><div class="barre" style="width:54%"></div></div><span class="valeur">13 %</span></div>
+    <div class="ligne-barre" title="lib/tournee-relances.ts : 11 %"><span class="nom"><code>lib/tournee-relances.ts</code></span><div class="piste"><div class="barre" style="width:46%"></div></div><span class="valeur">11 %</span></div>
+    <div class="ligne-barre" title="lib/relances.ts : 10 %"><span class="nom"><code>lib/relances.ts</code></span><div class="piste"><div class="barre" style="width:41.7%"></div></div><span class="valeur">10 %</span></div>
+  </div>
+</div>
+
+<h3>Ce qui ne l'est pas</h3>
+<div class="carte defile">
+<table>
+<tr><th>Type de commentaire</th><th>Exemples</th><th>Proposition</th></tr>
+<tr><td>Étapes numérotées dans une fonction</td><td><code>src/app/api/clients/[id]/message/route.ts:71</code>, <code>:106</code>, <code>:124</code>, <code>:146</code></td><td>extraire une fonction par étape ; son nom remplace le commentaire</td></tr>
+<tr><td>Commentaire qui répète le nom</td><td>« Lien qui ouvre WhatsApp… » sur <code>lienWhatsApp</code> (<code>src/lib/whatsapp.ts:39</code>) ; « Nom de fichier sans caractère gênant » sur <code>nomFichierSur</code> (<code>src/lib/message-libre.ts:77</code>) ; « Niveau de relance dû… » sur <code>niveauDu</code> (<code>src/lib/relances.ts:32</code>)</td><td>supprimer</td></tr>
+<tr><td>Unité ou format écrit en commentaire</td><td>« En francs CFA », « AAAA-MM-JJ » (<code>src/lib/depenses.ts:27</code>, <code>:29</code>, <code>src/lib/paiements.ts:10</code>)</td><td>le mettre dans le nom ou le type : <code>montantFcfa</code>, <code>type DateISO = string</code></td></tr>
+<tr><td>En-tête de fichier qui décrit le contenu</td><td>« Logique sans dépendance au serveur » (<code>src/lib/relances.ts:3</code>, <code>src/lib/depenses.ts:3</code>, <code>src/lib/message-libre.ts:4-5</code>)</td><td>supprimer ; le dire une fois dans le README</td></tr>
+<tr><td>Long bloc d'explication</td><td><code>src/lib/tournee-relances.ts:10-16</code> (7 lignes)</td><td>garder 1 ou 2 lignes ; le reste devient des noms de fonctions</td></tr>
+</table>
+</div>
+
+<div class="carte">
+  <div class="exemple">
+    <div><h4 class="avant">✕ Aujourd'hui</h4>
+<pre>// Lien qui ouvre WhatsApp sur la
+// conversation du client
+function lienWhatsApp(telephone, message)
+
+type Depense = {
+  // En francs CFA
+  montant: number;
+  // AAAA-MM-JJ
+  date: string;
+}</pre></div>
+    <div><h4 class="apres">✓ Proposé</h4>
+<pre>function construireLienWhatsApp(telephone, message)
+
+type DateISO = string;
+
+type Depense = {
+  montantFcfa: number;
+  date: DateISO;
+}</pre></div>
+  </div>
+</div>
+
+<div class="a-retenir">Règle à retenir : un commentaire reste s'il explique <b>pourquoi</b> ; il part s'il dit <b>quoi</b>.</div>
+
+<!-- ===================== ARGUMENTS ===================== -->
+<h2 id="arguments">4. Nombre d'arguments</h2>
+
+<div class="carte">
+  <p class="titre-graphique">Répartition des 379 fonctions selon leur nombre d'arguments</p>
+  <p class="note-graphique">Les 10 fonctions à 4 ou 5 arguments comprennent 3 fonctions des bibliothèques copiées ; il en reste 7 dans le projet.</p>
+  <div class="barres">
+    <div class="ligne-barre" title="0 à 2 arguments : 337 fonctions"><span class="nom">0 à 2 arguments</span><div class="piste"><div class="barre pale" style="width:100%"></div></div><span class="valeur">337</span></div>
+    <div class="ligne-barre" title="3 arguments : 32 fonctions"><span class="nom">3 arguments <small>à la limite</small></span><div class="piste"><div class="barre pale" style="width:9.5%"></div></div><span class="valeur">32</span></div>
+    <div class="ligne-barre" title="4 ou 5 arguments : 10 fonctions"><span class="nom">4 ou 5 arguments <small>trop</small></span><div class="piste"><div class="barre" style="width:3%"></div></div><span class="valeur">10</span></div>
+  </div>
+</div>
+
+<h3>Les 7 fonctions à plus de 3 arguments</h3>
+<div class="carte defile">
+<table>
+<tr><th>Fonction</th><th>Fichier</th><th>Arguments actuels</th><th>Proposition</th></tr>
+<tr><td><code>calculerIndicateurs</code></td><td><code>src/lib/tableau-de-bord.ts:36</code></td><td>5 : <code>factures, paiements, depenses, tauxCotisations, aujourdhui</code></td><td><code>calculerIndicateurs(activite, reglages)</code></td></tr>
+<tr><td><code>historiqueMensuel</code></td><td><code>src/lib/tableau-de-bord.ts:170</code></td><td>4 : <code>paiements, depenses, aujourdhui, nombreDeMois</code></td><td><code>historiqueMensuel(activite, { aujourdhui, nombreDeMois })</code></td></tr>
+<tr><td><code>pdfDuDocument</code></td><td><code>src/lib/documents.ts:106</code></td><td>5 : <code>supabase, userId, type, saisie, numero</code></td><td><code>pdfDuDocument(supabase, userId, document)</code></td></tr>
+<tr><td><code>ecrire</code></td><td><code>src/lib/recu-pdf.ts:52</code></td><td>5 : <code>page, texte, x, y, style</code></td><td><code>ecrire(page, texte, { x, y, ...style })</code></td></tr>
+<tr><td><code>ecrireADroite</code></td><td><code>src/lib/recu-pdf.ts:62</code></td><td>5 : <code>page, texte, y, style, retrait</code></td><td><code>ecrireADroite(page, texte, { y, retrait, ...style })</code></td></tr>
+<tr><td><code>aDroiteDe</code></td><td><code>src/lib/document-pdf.ts:67</code></td><td>5 : <code>texte, x, y, police, taille</code></td><td><code>aDroiteDe(texte, position, style)</code></td></tr>
+<tr><td><code>couperEnLignes</code></td><td><code>src/lib/recu-pdf.ts:28</code></td><td>4 : <code>texte, police, taille, largeur</code></td><td><code>couperEnLignes(texte, { police, taille }, largeur)</code></td></tr>
+</table>
+</div>
+
+<div class="carte">
+  <div class="exemple">
+    <div><h4 class="avant">✕ Aujourd'hui : 5 arguments</h4>
+<pre>calculerIndicateurs(
+  factures,
+  paiements,
+  depenses,
+  tauxCotisations,
+  aujourdhui
+)</pre></div>
+    <div><h4 class="apres">✓ Proposé : 2 arguments</h4>
+<pre>calculerIndicateurs(
+  { factures, paiements, depenses },  // activite
+  { tauxCotisations, aujourdhui }     // reglages
+)</pre></div>
+  </div>
+</div>
+
+<h3>Les 32 fonctions à 3 arguments</h3>
+<div class="carte defile">
+<table>
+<tr><th>Groupe</th><th>Exemples</th><th>Proposition</th></tr>
+<tr><td><code>supabase</code> + <code>userId</code> répétés</td><td><code>creerFactureAvecPdf(supabase, userId, saisie)</code>, <code>notifierUtilisateur(supabase, userId, message)</code>, <code>trouverOuCreerClient(supabase, userId, extraction)</code></td><td>un seul objet <code>session = { supabase, userId }</code>, ou l'objet <code>deps</code> de <code>STRATEGIE-TESTS.md</code></td></tr>
+<tr><td><code>aujourdhui</code> passé partout</td><td><code>bilanClient(factures, paiements, aujourdhui)</code>, <code>bilanAnnuel(paiements, depenses, aujourdhui)</code>, <code>repartitionParPaiement(paiements, tauxCotisations, aujourdhui)</code></td><td>le regrouper dans l'objet de réglages</td></tr>
+</table>
+</div>
+<p>Les autres, comme <code>texteObligatoire(valeur, champ, max)</code> ou <code>estJourDuRappel(echeance, aujourdhui, demain)</code>, peuvent rester à 3.</p>
+
+<!-- ===================== ORDRE ===================== -->
+<h2 id="ordre">Ordre de correction proposé</h2>
+<ol class="etapes">
+  <li><b>Renommer</b> les variables d'une lettre et les fonctions sans verbe, avec le renommage automatique de l'éditeur.
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque très faible</span></div></li>
+  <li><b>Supprimer les commentaires</b> qui répètent le nom ; déplacer unités et formats dans les noms.
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque nul</span></div></li>
+  <li><b>Regrouper les arguments</b> des 7 fonctions à 4 ou 5 arguments.
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque faible</span></div></li>
+  <li><b>Supprimer le code en double</b> : fonction commune du RIB et <code>telechargerFichier</code>.
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque faible</span></div></li>
+  <li><b>Découper les routes et tâches</b> de plus de 100 lignes, avec les tests de <code>STRATEGIE-TESTS.md</code>.
+    <div class="pastilles"><span class="etat moyen">Effort moyen</span><span class="etat moyen">Risque moyen</span></div></li>
+  <li><b>Découper les pages et formulaires</b> de plus de 200 lignes, avec une vérification visuelle.
+    <div class="pastilles"><span class="etat mauvais">Effort élevé</span><span class="etat moyen">Risque moyen</span></div></li>
+</ol>
+<p>Les étapes 1 à 4 se font sans changer le comportement. Les étapes 5 et 6 demandent des tests avant de toucher au code.</p>
+
+</main>
+</body>
+</html>

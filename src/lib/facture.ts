@@ -28,6 +28,8 @@ export type Client = {
   id: string;
   nom: string;
   email: string | null;
+  // Format international, sans espaces : +22890123456
+  telephone: string | null;
   created_at: string;
 };
 

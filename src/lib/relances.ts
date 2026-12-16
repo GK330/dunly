@@ -1,4 +1,4 @@
-import { echapperHtml, paragraphesHtml } from "@/lib/html";
+import { echapperHtml, formuleAppel, paragraphesHtml } from "@/lib/html";
 
 // Logique des relances, sans dépendance au serveur : elle est entièrement testable.
 
@@ -246,6 +246,8 @@ export type DonneesEmailRelance = {
   niveau: NiveauRelance;
   corps: string;
   valeurs: ValeursRelance;
+  // Facture déjà réglée en partie : montants formatés, issus de la base
+  reglement?: { dejaRegle: string; resteAPayer: string } | null;
   signature: string;
 };
 
@@ -256,17 +258,23 @@ export function sujetRelance(niveau: NiveauRelance, numero: string): string {
 }
 
 export function composerEmailRelance(donnees: DonneesEmailRelance) {
-  const { niveau, valeurs, signature } = donnees;
+  const { niveau, valeurs, reglement, signature } = donnees;
   const corps = remplacerBalises(donnees.corps.trim(), valeurs);
 
   const recapitulatif = [
     `Facture n° ${valeurs.numero}`,
     `Montant TTC : ${valeurs.montant}`,
+    ...(reglement
+      ? [`Déjà réglé : ${reglement.dejaRegle}`, `Reste à payer : ${reglement.resteAPayer}`]
+      : []),
     `Émise le ${valeurs.emise_le} · Échéance : ${valeurs.echeance}`,
   ];
 
+  // Le client est appelé par son nom : un « Bonjour, » anonyme part plus souvent en indésirable
+  const appel = formuleAppel(valeurs.client);
+
   const blocs = [
-    "Bonjour,",
+    appel,
     corps,
     recapitulatif.join("\n"),
     ...(niveau === 3 ? [MENTION_PENALITES] : []),
@@ -277,7 +285,7 @@ export function composerEmailRelance(donnees: DonneesEmailRelance) {
   const texte = blocs.join("\n\n");
 
   const html = [
-    "<p>Bonjour,</p>",
+    `<p>${echapperHtml(appel)}</p>`,
     paragraphesHtml(corps),
     `<p style="padding:12px;background:#f3f4f6">${recapitulatif.map(echapperHtml).join("<br>")}</p>`,
     ...(niveau === 3 ? [`<p>${echapperHtml(MENTION_PENALITES)}</p>`] : []),

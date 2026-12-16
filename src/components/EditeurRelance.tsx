@@ -20,6 +20,7 @@ type Props = {
   contenu: string;
   niveau: NiveauRelance;
   valeurs: ValeursRelance;
+  reglement: { dejaRegle: string; resteAPayer: string } | null;
   signature: string;
   origine: string | null;
   actions: React.ReactNode;
@@ -61,6 +62,7 @@ export default function EditeurRelance({
   contenu,
   niveau,
   valeurs,
+  reglement,
   signature,
   origine,
   actions,
@@ -176,7 +178,7 @@ export default function EditeurRelance({
 
   const { erreurs, avertissements } = verifierSaisie(texte);
   const modifie = texte.trim() !== contenu.trim();
-  const apercu = composerEmailRelance({ niveau, corps: texte, valeurs, signature });
+  const apercu = composerEmailRelance({ niveau, corps: texte, valeurs, reglement, signature });
 
   return (
     <div className="mt-6 grid gap-8 md:grid-cols-2">

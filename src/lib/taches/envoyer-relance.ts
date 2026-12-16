@@ -1,4 +1,5 @@
 import "server-only";
+import { chargerPiecesJointes } from "@/lib/charger-pieces-jointes";
 import { chargerContexteRelance, composerRelance, estRelancable } from "@/lib/contexte-relance";
 import { envoyerEmail } from "@/lib/email";
 import { aujourdhuiParis } from "@/lib/facture";
@@ -38,6 +39,11 @@ export async function envoyerRelance(relanceId: string): Promise<ResultatEnvoi> 
 
   // Dernière vérification juste avant l'envoi : payée, en pause ou arrêtée entre-temps ?
   const destinataire = facture.clients?.email;
+
+  // Client joignable par WhatsApp seulement : la relance attend que l'utilisateur l'envoie lui-même
+  if (!destinataire && facture.clients?.telephone && estRelancable(facture, aujourdhui)) {
+    return "ignoré";
+  }
   if (!estRelancable(facture, aujourdhui) || !destinataire) {
     await supabase
       .from("relances")
@@ -68,8 +74,14 @@ export async function envoyerRelance(relanceId: string): Promise<ResultatEnvoi> 
         destinataire,
         sujet: email.sujet,
         html: email.html,
+        // Facture d'origine et documents ajoutés : un document illisible empêche l'envoi
+        piecesJointes: await chargerPiecesJointes(supabase, relance, facture),
         // Adresse de réponse propre à cette relance : la réponse du client sera rattachée à sa facture
         repondreA: adresseReponse(relance.id),
+        entreprise: {
+          nom: contexte.parametres.nom_affiche,
+          coordonnees: contexte.parametres.coordonnees,
+        },
       });
 
       return "envoyée";

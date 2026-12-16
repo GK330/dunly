@@ -1,4 +1,4 @@
-import { echapperHtml, paragraphesHtml } from "@/lib/html";
+import { echapperHtml, formuleAppel, paragraphesHtml, sujetAvecEntreprise } from "@/lib/html";
 
 // Reçu de paiement : logique sans dépendance au serveur, entièrement testable.
 
@@ -40,34 +40,57 @@ export type DonneesRecu = {
   clientEmail: string | null;
   numeroFacture: string;
   dateFacture: string;
+  // Montant de ce paiement
   montant: string;
   mode: ModePaiement;
   datePaiement: string;
+  // Situation de la facture après ce paiement
+  montantFacture: string;
+  totalRegle: string;
+  resteAPayer: string;
+  // Ce paiement couvre à lui seul toute la facture
+  paiementUnique: boolean;
+  soldee: boolean;
   signature: string;
 };
 
 export function phraseRecu(donnees: DonneesRecu): string {
-  return `Nous confirmons avoir reçu de ${donnees.client} la somme de ${donnees.montant}, en règlement intégral de la facture n° ${donnees.numeroFacture}.`;
+  const debut = `Nous confirmons avoir reçu de ${donnees.client} la somme de ${donnees.montant}`;
+
+  if (donnees.paiementUnique) {
+    return `${debut}, en règlement intégral de la facture n° ${donnees.numeroFacture}.`;
+  }
+  if (donnees.soldee) {
+    return `${debut}, en règlement du solde de la facture n° ${donnees.numeroFacture}, désormais entièrement réglée.`;
+  }
+  return `${debut}, en règlement partiel de la facture n° ${donnees.numeroFacture}. Reste à payer : ${donnees.resteAPayer}.`;
 }
 
 // E-mail qui accompagne le reçu en pièce jointe
 export function composerEmailRecu(donnees: DonneesRecu) {
-  const recapitulatif = [
-    `Reçu n° ${donnees.numeroRecu}`,
-    `Facture n° ${donnees.numeroFacture}`,
-    `Montant réglé : ${donnees.montant}`,
-    `Payé le ${donnees.datePaiement} · ${MODES_PAIEMENT[donnees.mode]}`,
+  // Rédigé en phrases, au nom du client : un message anonyme réduit à une liste de montants
+  // part en indésirable
+  const corps = [
+    `Nous avons bien reçu votre paiement de ${donnees.montant} du ${donnees.datePaiement} (${MODES_PAIEMENT[donnees.mode].toLowerCase()}) pour la facture ${donnees.numeroFacture}, et nous vous en remercions.`,
+    ...(donnees.paiementUnique
+      ? []
+      : [
+          `Total réglé : ${donnees.totalRegle} sur ${donnees.montantFacture}. Reste à payer : ${donnees.resteAPayer}.`,
+        ]),
+    `Votre reçu ${donnees.numeroRecu} est en pièce jointe.`,
   ];
 
-  const corps =
-    "Nous avons bien reçu votre paiement et vous en remercions. Vous trouverez votre reçu en pièce jointe.";
-
   const html = [
-    "<p>Bonjour,</p>",
-    `<p>${echapperHtml(corps)}</p>`,
-    `<p style="padding:12px;background:#f3f4f6">${recapitulatif.map(echapperHtml).join("<br>")}</p>`,
+    `<p>${echapperHtml(formuleAppel(donnees.client))}</p>`,
+    ...corps.map((paragraphe) => `<p>${echapperHtml(paragraphe)}</p>`),
     paragraphesHtml(donnees.signature.trim() || "Cordialement"),
   ].join("\n");
 
-  return { sujet: `Reçu de paiement : facture n° ${donnees.numeroFacture}`, html };
+  return {
+    sujet: sujetAvecEntreprise(
+      donnees.emetteur,
+      `paiement bien reçu (facture ${donnees.numeroFacture})`
+    ),
+    html,
+  };
 }

@@ -5,7 +5,7 @@ Outil interne de suivi des factures et de relance des impayés. Né comme projet
 ## Ce que fait l'application
 
 1. Les factures sont déposées en PDF (ou saisies à la main). L'IA lit le client, le numéro, le montant et l'échéance, et le code vérifie chaque champ.
-2. Quand une facture a 3 jours de retard, une relance est préparée et un e-mail prévient l'utilisateur. Il la relit et l'envoie avec « Valider et envoyer maintenant ».
+2. Quand une facture a 3 jours de retard, une relance est préparée et un e-mail prévient l'utilisateur. Il la relit, y joint des documents s'il le souhaite (la facture d'origine en PDF est jointe par défaut) et l'envoie avec « Valider et envoyer maintenant ».
 3. Les relances suivantes (J+15 et J+30) sont préparées chaque jour par la tournée quotidienne. Par défaut, aucune ne part sans validation.
 4. Quand un client répond à une relance, la réponse est lue dans la boîte Gmail et l'IA la classe (promesse de paiement, déjà payé, contestation, demande de délai, autre) et les relances se mettent en pause ou s'arrêtent.
 5. Quand une facture est marquée payée, un reçu de paiement numéroté (PDF) peut être envoyé au client, après aperçu.
@@ -33,7 +33,10 @@ Scripts à exécuter dans l'ordre dans le SQL Editor de Supabase :
 1. `supabase/0001_socle.sql`
 2. `supabase/0002_fonctionnalites.sql`
 3. `supabase/0003_usage_perso.sql` (facultatif : retire les colonnes du paiement par carte)
-4. `supabase/0004_gmail_recus.sql` (obligatoire : réponses des clients et reçus)
+4. `supabase/0004_gmail_recus.sql` (obligatoire : réponses des clients, reçus et pièces jointes)
+5. `supabase/0005_depenses.sql` (obligatoire : dépenses de l'entreprise et versements personnels)
+6. `supabase/0006_factures_devis_whatsapp.sql` (obligatoire : factures créées dans l'application, devis, téléphone des clients)
+7. `supabase/0007_rappel_echeance_rib.sql` (obligatoire : rappel au client la veille de l'échéance, RIB de l'entreprise)
 
 ## Configuration
 
@@ -42,6 +45,7 @@ Les variables sont listées dans `.env.example`. Points d'attention :
 - `EMAILS_AUTORISES` : adresses autorisées à utiliser l'application. À compléter par la désactivation des inscriptions dans Supabase (Authentication → Sign In / Providers).
 - `CRON_SECRET` : une longue chaîne aléatoire. Vercel la joint à l'appel de la tournée ; sans elle, la tournée est refusée.
 - `GMAIL_ADRESSE` et `GMAIL_MOT_DE_PASSE` : boîte d'envoi (voir ci-dessous).
+- `EMAIL_ENVOI_REEL=oui` : autorise l'envoi réel aux clients hors production (depuis sa machine). Sans elle, `EMAIL_REDIRECTION` est obligatoire hors production.
 - `EMAIL_REDIRECTION` : obligatoire hors production, tous les e-mails partent alors vers cette adresse. En production, la laisser vide pour que les e-mails atteignent les vrais destinataires.
 
 ## Boîte Gmail

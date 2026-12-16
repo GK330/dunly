@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LIMITES } from "@/lib/facture";
 
 type Props = {
-  client?: { id: string; nom: string; email: string | null };
+  client?: { id: string; nom: string; email: string | null; telephone: string | null };
 };
 
 // Création d'un client, ou modification si un client est fourni
@@ -13,6 +13,7 @@ export default function FormulaireClient({ client }: Props) {
   const router = useRouter();
   const [nom, setNom] = useState(client?.nom ?? "");
   const [email, setEmail] = useState(client?.email ?? "");
+  const [telephone, setTelephone] = useState(client?.telephone ?? "");
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
@@ -27,7 +28,7 @@ export default function FormulaireClient({ client }: Props) {
       const reponse = await fetch(client ? `/api/clients/${client.id}` : "/api/clients", {
         method: client ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nom, email }),
+        body: JSON.stringify({ nom, email, telephone }),
       });
       const donnees = await reponse.json();
 
@@ -41,6 +42,7 @@ export default function FormulaireClient({ client }: Props) {
       } else {
         setNom("");
         setEmail("");
+        setTelephone("");
         setSucces(`Client « ${donnees.nom} » ajouté.`);
       }
       router.refresh();
@@ -69,7 +71,7 @@ export default function FormulaireClient({ client }: Props) {
 
       <div>
         <label htmlFor="email-client" className="block font-medium">
-          E-mail de facturation
+          E-mail
         </label>
         <input
           id="email-client"
@@ -80,7 +82,25 @@ export default function FormulaireClient({ client }: Props) {
           placeholder="compta@exemple.com"
           className="champ mt-1"
         />
-        <p className="mt-1 text-sm text-stone-500">Indispensable pour relancer ce client.</p>
+      </div>
+
+      <div>
+        <label htmlFor="telephone-client" className="block font-medium">
+          Téléphone WhatsApp
+        </label>
+        <input
+          id="telephone-client"
+          type="tel"
+          value={telephone}
+          onChange={(e) => setTelephone(e.target.value)}
+          maxLength={25}
+          placeholder="+228 90 12 34 56"
+          className="champ mt-1"
+        />
+        <p className="mt-1 text-sm text-stone-500">
+          Avec l’indicatif du pays (+228 pour le Togo). Il faut un e-mail ou un téléphone pour
+          relancer ce client.
+        </p>
       </div>
 
       <button

@@ -1,6 +1,7 @@
 import { LIMITES } from "@/lib/facture";
 import { reponseErreurBase, reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { telephoneFacultatif } from "@/lib/whatsapp";
 import { emailFacultatif, lireCorps, texteObligatoire } from "@/lib/validation";
 
 export async function POST(request: Request) {
@@ -17,12 +18,13 @@ export async function POST(request: Request) {
     const corps = await lireCorps(request);
     const nom = texteObligatoire(corps.nom, "Le nom du client", LIMITES.nomMax);
     const email = emailFacultatif(corps.email);
+    const telephone = telephoneFacultatif(corps.telephone);
 
     // Enregistré au nom de l'utilisateur connecté : user_id est rempli par la base
     const { data, error } = await supabase
       .from("clients")
-      .insert({ nom, email })
-      .select("id, nom, email, created_at")
+      .insert({ nom, email, telephone })
+      .select("id, nom, email, telephone, created_at")
       .single();
 
     if (error) throw error;

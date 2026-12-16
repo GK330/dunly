@@ -1,3 +1,4 @@
+import Montant from "@/components/Montant";
 import Link from "next/link";
 import ActualisationTempsReel from "@/components/ActualisationTempsReel";
 import BadgeAnalyse from "@/components/BadgeAnalyse";
@@ -8,7 +9,6 @@ import {
   aujourdhuiParis,
   COLONNES_FACTURE,
   formaterDate,
-  formaterMontant,
   LIBELLES_STATUT,
   statutAffiche,
   type Facture,
@@ -54,9 +54,14 @@ export default async function ListeFactures({
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="titre-page">Factures</h1>
-        <Link href="/factures/nouvelle" className="btn btn-secondaire">
-          Saisir une facture à la main
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/factures/nouvelle" className="btn btn-secondaire">
+            Enregistrer une facture existante
+          </Link>
+          <Link href="/factures/creer" className="btn btn-primaire">
+            Créer une facture
+          </Link>
+        </div>
       </div>
 
       <div className="mt-6 max-w-xl">
@@ -117,7 +122,7 @@ export default async function ListeFactures({
                         "—"
                       ))}
                   </td>
-                  <td className="px-3 py-2.5 text-right">{formaterMontant(facture.montant_ttc)}</td>
+                  <td className="px-3 py-2.5 text-right"><Montant valeur={facture.montant_ttc} /></td>
                   <td className="px-3 py-2.5">{formaterDate(facture.echeance)}</td>
                   <td className="px-3 py-2.5">
                     {facture.etat_analyse === "en_cours" ? (

@@ -7,7 +7,9 @@ import { creerClientServeur } from "@/lib/supabase/server";
 const LIENS = [
   { href: "/tableau-de-bord", libelle: "Tableau de bord" },
   { href: "/factures", libelle: "Factures" },
+  { href: "/devis", libelle: "Devis" },
   { href: "/clients", libelle: "Clients" },
+  { href: "/depenses", libelle: "Dépenses" },
   { href: "/relances", libelle: "Relances" },
   { href: "/reponses", libelle: "Réponses" },
   { href: "/parametres", libelle: "Paramètres" },
@@ -53,7 +55,7 @@ export default async function EnTete() {
         </div>
 
         <div className="relative flex shrink-0 items-center gap-3">
-          <span className="hidden max-w-48 truncate text-sm text-brun lg:inline">
+          <span className="hidden max-w-48 truncate text-sm text-brun 2xl:inline">
             {user.email}
           </span>
           <BoutonDeconnexion />

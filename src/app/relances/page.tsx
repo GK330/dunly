@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import ActualisationTempsReel from "@/components/ActualisationTempsReel";
 import BadgeRelance from "@/components/BadgeRelance";
 import type { Relance } from "@/lib/contexte-relance";
-import { formaterDate, formaterMontant } from "@/lib/facture";
+import Montant from "@/components/Montant";
+import { formaterDate } from "@/lib/facture";
 import { lireParametres } from "@/lib/parametres";
 import { LIBELLES_NIVEAU } from "@/lib/relances";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -88,7 +89,7 @@ export default async function ListeRelances() {
                       "—"
                     )}
                     <p className="text-stone-500">
-                      {formaterMontant(relance.factures ? Number(relance.factures.montant_ttc) : null)}
+                      <Montant valeur={relance.factures ? Number(relance.factures.montant_ttc) : null} />
                     </p>
                   </td>
                   <td className="p-2">{relance.factures?.clients?.nom ?? "—"}</td>

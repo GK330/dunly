@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import FormulaireParametres from "@/components/FormulaireParametres";
+import RibParametres from "@/components/RibParametres";
 import { adresseExpediteur } from "@/lib/messagerie";
 import { lireParametres } from "@/lib/parametres";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -39,6 +40,10 @@ export default async function PageParametres() {
 
       <div className="mt-6">
         <FormulaireParametres parametres={parametres} />
+      </div>
+
+      <div className="mt-6">
+        <RibParametres nom={parametres.rib_chemin ? (parametres.rib_nom ?? "RIB") : null} />
       </div>
     </main>
   );

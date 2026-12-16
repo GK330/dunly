@@ -26,6 +26,7 @@ export async function PUT(request: Request) {
     const nom_affiche = texteLimite(corps.nom_affiche, "Le nom affiché", 100);
     const signature = texteLimite(corps.signature, "La signature", 500);
     const coordonnees = texteLimite(corps.coordonnees, "Les coordonnées", 500);
+    const mentions_facture = texteLimite(corps.mentions_facture, "Les modalités de paiement", 600);
 
     // Le taux est saisi en pourcentage (24,6) et enregistré en fraction (0.246)
     const pourcentage = Number(String(corps.taux_cotisations ?? "").replace(",", "."));
@@ -39,6 +40,12 @@ export async function PUT(request: Request) {
     }
     const validation_relances = corps.validation_relances;
 
+    // Réglage ajouté par le script 0007 : il n'est écrit que s'il est envoyé
+    if (corps.rappel_veille !== undefined && typeof corps.rappel_veille !== "boolean") {
+      throw new ErreurValidation("Réglage du rappel d'échéance invalide.");
+    }
+    const rappel = corps.rappel_veille === undefined ? {} : { rappel_veille: corps.rappel_veille };
+
     // Une seule ligne par utilisateur : création ou mise à jour
     const { data, error } = await supabase
       .from("parametres")
@@ -47,8 +54,10 @@ export async function PUT(request: Request) {
         nom_affiche,
         signature,
         coordonnees,
+        mentions_facture,
         taux_cotisations,
         validation_relances,
+        ...rappel,
         updated_at: new Date().toISOString(),
       })
       .select(COLONNES_PARAMETRES)

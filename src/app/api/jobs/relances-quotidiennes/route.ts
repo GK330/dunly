@@ -1,5 +1,6 @@
 import { aujourdhuiParis } from "@/lib/facture";
 import { creerClientAdmin } from "@/lib/supabase/admin";
+import { envoyerRappelsEcheance } from "@/lib/taches/envoyer-rappels";
 import { releverReponses } from "@/lib/taches/relever-reponses";
 import {
   classerReponsesEnAttente,
@@ -42,6 +43,14 @@ export async function GET(request: Request) {
     }
     const reponses = await classerReponsesEnAttente(supabase);
 
+    // Rappels d'échéance : une base sans le script 0007 ne doit pas faire échouer la tournée
+    let rappels = { envoyes: 0, erreurs: 0 };
+    try {
+      rappels = await envoyerRappelsEcheance(supabase, aujourdhui);
+    } catch (erreur) {
+      console.error("Envoi des rappels d'échéance impossible :", erreur);
+    }
+
     return Response.json({
       aujourdhui,
       ...reprises,
@@ -49,6 +58,7 @@ export async function GET(request: Request) {
       ...envois,
       reponsesRecues: releve.nouvelles,
       ...reponses,
+      rappelsEnvoyes: rappels.envoyes,
     });
   } catch (erreur) {
     console.error("Échec de la tournée des relances :", erreur);

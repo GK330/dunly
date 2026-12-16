@@ -3,20 +3,20 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { MODES_PAIEMENT, phraseRecu, type DonneesRecu } from "@/lib/recu";
 
 // Page A4, en points
-const LARGEUR = 595.28;
-const HAUTEUR = 841.89;
-const MARGE = 56;
+export const LARGEUR = 595.28;
+export const HAUTEUR = 841.89;
+export const MARGE = 56;
 
-const NOIR = rgb(0.13, 0.1, 0.08);
-const GRIS = rgb(0.42, 0.4, 0.38);
-const ORANGE = rgb(0.94, 0.38, 0.11);
-const FOND = rgb(0.97, 0.96, 0.94);
+export const NOIR = rgb(0.13, 0.1, 0.08);
+export const GRIS = rgb(0.42, 0.4, 0.38);
+export const ORANGE = rgb(0.94, 0.38, 0.11);
+export const FOND = rgb(0.97, 0.96, 0.94);
 
 // Les polices standard d'un PDF ne connaissent que l'alphabet latin occidental :
 // les espaces insécables deviennent des espaces, tout autre caractère inconnu un « ? »
 const CARACTERES_ACCEPTES = "’‘“”–—…œŒ€•";
 
-function nettoyer(texte: string): string {
+export function nettoyer(texte: string): string {
   return [...texte.replace(/[   ]/g, " ").replace(/	/g, " ")]
     .map((caractere) =>
       caractere.charCodeAt(0) <= 0xff || CARACTERES_ACCEPTES.includes(caractere) ? caractere : "?"
@@ -25,7 +25,7 @@ function nettoyer(texte: string): string {
 }
 
 // Coupe un texte en lignes qui tiennent dans la largeur donnée
-function couperEnLignes(texte: string, police: PDFFont, taille: number, largeur: number): string[] {
+export function couperEnLignes(texte: string, police: PDFFont, taille: number, largeur: number): string[] {
   const lignes: string[] = [];
 
   for (const paragraphe of nettoyer(texte).split("\n")) {
@@ -47,9 +47,9 @@ function couperEnLignes(texte: string, police: PDFFont, taille: number, largeur:
   return lignes;
 }
 
-type Style = { police: PDFFont; taille: number; couleur?: ReturnType<typeof rgb> };
+export type Style = { police: PDFFont; taille: number; couleur?: ReturnType<typeof rgb> };
 
-function ecrire(page: PDFPage, texte: string, x: number, y: number, style: Style) {
+export function ecrire(page: PDFPage, texte: string, x: number, y: number, style: Style) {
   page.drawText(nettoyer(texte), {
     x,
     y,
@@ -59,7 +59,7 @@ function ecrire(page: PDFPage, texte: string, x: number, y: number, style: Style
   });
 }
 
-function ecrireADroite(page: PDFPage, texte: string, y: number, style: Style, retrait = 0) {
+export function ecrireADroite(page: PDFPage, texte: string, y: number, style: Style, retrait = 0) {
   const propre = nettoyer(texte);
   const largeur = style.police.widthOfTextAtSize(propre, style.taille);
   ecrire(page, propre, LARGEUR - MARGE - retrait - largeur, y, style);
@@ -114,6 +114,14 @@ export async function genererPdfRecu(donnees: DonneesRecu): Promise<Uint8Array> 
     ["Date de la facture", donnees.dateFacture],
     ["Date du paiement", donnees.datePaiement],
     ["Mode de paiement", MODES_PAIEMENT[donnees.mode]],
+    ["Montant de la facture", donnees.montantFacture],
+    // Facture réglée en plusieurs fois : situation après ce paiement
+    ...(donnees.paiementUnique
+      ? []
+      : ([
+          ["Total réglé à ce jour", donnees.totalRegle],
+          ["Reste à payer", donnees.resteAPayer],
+        ] as [string, string][])),
   ];
   const hauteurEncadre = 26 * lignes.length + 62;
 
@@ -140,7 +148,7 @@ export async function genererPdfRecu(donnees: DonneesRecu): Promise<Uint8Array> 
     thickness: 0.6,
     color: GRIS,
   });
-  ecrire(page, "Montant réglé", MARGE + 18, yLigne - 8, { police: gras, taille: 12 });
+  ecrire(page, donnees.paiementUnique ? "Montant réglé" : "Montant de ce paiement", MARGE + 18, yLigne - 8, { police: gras, taille: 12 });
   // Décalé de la marge intérieure de l'encadré
   const montant = nettoyer(donnees.montant);
   ecrire(page, montant, LARGEUR - MARGE - 18 - gras.widthOfTextAtSize(montant, 15), yLigne - 9, {

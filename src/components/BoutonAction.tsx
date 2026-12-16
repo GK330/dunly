@@ -14,6 +14,8 @@ type Props = {
   confirmation?: string;
   succes?: string;
   redirection?: string;
+  // Redirection vers l'élément que la route vient de créer : ce préfixe suivi de son id
+  redirectionVers?: string;
   variante?: "principal" | "secondaire" | "danger";
 };
 
@@ -34,6 +36,7 @@ export default function BoutonAction({
   confirmation,
   succes,
   redirection,
+  redirectionVers,
   variante = "principal",
 }: Props) {
   const router = useRouter();
@@ -60,7 +63,9 @@ export default function BoutonAction({
 
       toast.success(succes ?? donnees.message ?? "C’est fait.");
 
-      if (redirection) {
+      if (redirectionVers && typeof donnees.id === "string") {
+        router.push(`${redirectionVers}${donnees.id}`);
+      } else if (redirection) {
         router.push(redirection);
       }
       router.refresh();

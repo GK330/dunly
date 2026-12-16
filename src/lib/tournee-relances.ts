@@ -20,7 +20,7 @@ type FactureARelancer = {
   user_id: string;
   echeance: string;
   relances_en_pause_jusqu_au: string | null;
-  clients: { email: string | null } | null;
+  clients: { email: string | null; telephone: string | null } | null;
 };
 
 type RelanceExistante = {
@@ -41,7 +41,7 @@ export async function preparerRelances(
 
   let requete = supabase
     .from("factures")
-    .select("id, user_id, echeance, relances_en_pause_jusqu_au, clients(email)")
+    .select("id, user_id, echeance, relances_en_pause_jusqu_au, clients(email, telephone)")
     .eq("statut", "en_attente")
     .eq("brouillon", false)
     .eq("relances_arretees", false)
@@ -71,8 +71,8 @@ export async function preparerRelances(
     // En pause jusqu'au (inclus) : la relance attendra
     if (facture.relances_en_pause_jusqu_au && facture.relances_en_pause_jusqu_au >= jourEnvoi) continue;
 
-    // Sans adresse e-mail, impossible de relancer ce client
-    if (!facture.clients?.email) continue;
+    // Ni e-mail ni téléphone : impossible de relancer ce client
+    if (!facture.clients?.email && !facture.clients?.telephone) continue;
 
     const relancesFacture = ((existantes ?? []) as RelanceExistante[]).filter(
       (r) => r.facture_id === facture.id

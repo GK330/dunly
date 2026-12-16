@@ -50,15 +50,35 @@ export function relanceDepuisDestinataires(adresses: string[]): string | null {
   return null;
 }
 
-export type PieceJointe = { nom: string; type: string; contenu: Buffer };
+// cid : image affichée dans le corps du message (src="cid:…") au lieu d'être proposée en pièce jointe
+export type PieceJointe = { nom: string; type: string; contenu: Buffer; cid?: string };
 
 export type MessageAEnvoyer = {
   destinataire: string;
   sujet: string;
   html: string;
   repondreA?: string;
-  pieceJointe?: PieceJointe;
+  piecesJointes?: PieceJointe[];
 };
+
+// Version texte du message : un e-mail qui n'a que du HTML est plus souvent classé en indésirable
+export function versionTexte(html: string): string {
+  return html
+    .replace(/<(style|head|title)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 // Le message part de la boîte Gmail et reste dans ses « Messages envoyés »
 export async function envoyerMessage(message: MessageAEnvoyer): Promise<void> {
@@ -67,8 +87,10 @@ export async function envoyerMessage(message: MessageAEnvoyer): Promise<void> {
 
   const transport = nodemailer.createTransport({
     host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
+    // Port 587 (STARTTLS) : le 465 est bloqué par certains antivirus qui filtrent le courrier
+    port: 587,
+    secure: false,
+    requireTLS: true,
     auth: { user: compte.adresse, pass: compte.motDePasse },
     connectionTimeout: 15000,
     socketTimeout: 30000,
@@ -81,13 +103,13 @@ export async function envoyerMessage(message: MessageAEnvoyer): Promise<void> {
       replyTo: message.repondreA,
       subject: message.sujet,
       html: message.html,
-      attachments: message.pieceJointe && [
-        {
-          filename: message.pieceJointe.nom,
-          contentType: message.pieceJointe.type,
-          content: message.pieceJointe.contenu,
-        },
-      ],
+      text: versionTexte(message.html),
+      attachments: message.piecesJointes?.map((piece) => ({
+        filename: piece.nom,
+        contentType: piece.type,
+        content: piece.contenu,
+        ...(piece.cid ? { cid: piece.cid, contentDisposition: "inline" as const } : {}),
+      })),
     });
   } catch (erreur) {
     console.error("Envoi refusé par Gmail :", erreur);

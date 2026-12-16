@@ -9,8 +9,11 @@ type Props = {
     nom_affiche: string;
     signature: string;
     coordonnees: string;
+    mentions_facture: string;
     taux_cotisations: number;
     validation_relances: boolean;
+    rappel_veille: boolean;
+    rib_nom: string | null;
   };
 };
 
@@ -19,10 +22,12 @@ export default function FormulaireParametres({ parametres }: Props) {
   const [nomAffiche, setNomAffiche] = useState(parametres.nom_affiche);
   const [signature, setSignature] = useState(parametres.signature);
   const [coordonnees, setCoordonnees] = useState(parametres.coordonnees);
+  const [mentions, setMentions] = useState(parametres.mentions_facture);
   const [taux, setTaux] = useState(
     String(Math.round(parametres.taux_cotisations * 10000) / 100).replace(".", ",")
   );
   const [validationRelances, setValidationRelances] = useState(parametres.validation_relances);
+  const [rappelVeille, setRappelVeille] = useState(parametres.rappel_veille);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
 
@@ -39,8 +44,10 @@ export default function FormulaireParametres({ parametres }: Props) {
           nom_affiche: nomAffiche,
           signature,
           coordonnees,
+          mentions_facture: mentions,
           taux_cotisations: taux,
           validation_relances: validationRelances,
+          rappel_veille: rappelVeille,
         }),
       });
       const donnees = await reponse.json();
@@ -102,7 +109,25 @@ export default function FormulaireParametres({ parametres }: Props) {
           className="champ mt-1 h-28"
         />
         <p className="mt-1 text-sm text-stone-500">
-          Affichées en tête des reçus de paiement, sous le nom de l’entreprise.
+          Affichées sur les factures, les devis, les reçus et au bas des e-mails.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="mentions" className="block font-medium">
+          Modalités de paiement
+        </label>
+        <textarea
+          id="mentions"
+          value={mentions}
+          onChange={(e) => setMentions(e.target.value)}
+          maxLength={600}
+          placeholder={"Paiement par Mobile Money au +228 90 00 00 00\nou par virement : IBAN …\nAcompte de 50 % à la commande"}
+          className="champ mt-1 h-28"
+        />
+        <p className="mt-1 text-sm text-stone-500">
+          Imprimées au bas des factures et des devis créés dans l’application : comment vous
+          payer, et vos mentions éventuelles.
         </p>
       </div>
 
@@ -118,7 +143,7 @@ export default function FormulaireParametres({ parametres }: Props) {
           className="champ mt-1 w-40"
         />
         <p className="mt-1 text-sm text-stone-500">
-          Part de chaque encaissement à réserver pour les impôts et les charges. Mettez 0 si
+          Part de chaque encaissement à garder dans l’entreprise (impôts, charges, trésorerie). Mettez 0 si
           vous ne voulez pas de ce calcul sur le tableau de bord.
         </p>
       </div>
@@ -137,6 +162,26 @@ export default function FormulaireParametres({ parametres }: Props) {
             <span className="block text-sm text-stone-500">
               Activé : rien ne part sans votre validation. Désactivé : la relance part
               automatiquement le jour prévu, après l’e-mail qui vous prévient.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="font-medium">Rappel avant l’échéance</legend>
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={rappelVeille}
+            onChange={(e) => setRappelVeille(e.target.checked)}
+            className="mt-1 size-4 accent-mandarine"
+          />
+          <span>
+            Envoyer un rappel au client la veille de l’échéance
+            <span className="block text-sm text-stone-500">
+              Le client reçoit un e-mail avec la facture{parametres.rib_nom ? " et votre RIB" : ""}, sans
+              validation de votre part. Le rappel part quand vous ouvrez l’application ce jour-là.
+              {!parametres.rib_nom && " Déposez votre RIB plus bas pour qu’il soit joint."}
             </span>
           </span>
         </label>

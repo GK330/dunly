@@ -2,6 +2,7 @@ import Link from "next/link";
 import FormulaireClient from "@/components/FormulaireClient";
 import type { Client } from "@/lib/facture";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { formaterTelephone } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export default async function ListeClients() {
   const supabase = await creerClientServeur();
   const { data, error } = await supabase
     .from("clients")
-    .select("id, nom, email, created_at")
+    .select("id, nom, email, telephone, created_at")
     .order("nom");
 
   const clients = (data ?? []) as Client[];
@@ -35,7 +36,9 @@ export default async function ListeClients() {
                 >
                   <p className="font-medium">{client.nom}</p>
                   <p className="text-sm text-stone-500">
-                    {client.email ?? "Aucune adresse e-mail : relances impossibles"}
+                    {[client.email, client.telephone && formaterTelephone(client.telephone)]
+                      .filter(Boolean)
+                      .join(" · ") || "Ni e-mail ni téléphone : relances impossibles"}
                   </p>
                 </Link>
               </li>

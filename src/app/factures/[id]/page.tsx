@@ -5,12 +5,15 @@ import BadgeAnalyse from "@/components/BadgeAnalyse";
 import BadgeRelance from "@/components/BadgeRelance";
 import BadgeStatut from "@/components/BadgeStatut";
 import BoutonAction from "@/components/BoutonAction";
-import EnvoiRecu from "@/components/EnvoiRecu";
 import FormulaireFacture from "@/components/FormulaireFacture";
+import Montant from "@/components/Montant";
+import PaiementsFacture from "@/components/PaiementsFacture";
 import { LectureIAPanneau } from "@/components/LectureIA";
 import type { Relance } from "@/lib/contexte-relance";
+import { messageWhatsAppFacture } from "@/lib/envoi-facture";
 import type { Extraction } from "@/lib/extraction";
 import {
+  ajouterJours,
   aujourdhuiParis,
   COLONNES_FACTURE,
   formaterDate,
@@ -19,20 +22,23 @@ import {
   statutAffiche,
   type Facture,
 } from "@/lib/facture";
-import type { ModePaiement } from "@/lib/recu";
+import { lignesDepuisBase, totalLigne } from "@/lib/lignes";
+import { calculerReglement, COLONNES_PAIEMENT, type Paiement } from "@/lib/paiements";
+import { lireParametres, signatureRelances } from "@/lib/parametres";
 import { LIBELLES_NIVEAU } from "@/lib/relances";
 import { creerClientServeur } from "@/lib/supabase/server";
 import { estUuid } from "@/lib/validation";
+import { lienWhatsApp } from "@/lib/whatsapp";
 
 type FactureDetaillee = Facture & {
   fichier_chemin: string | null;
   donnees_extraites: (Extraction & { validee_automatiquement?: boolean }) | null;
   relances_arretees: boolean;
   relances_en_pause_jusqu_au: string | null;
-  mode_paiement: ModePaiement | null;
-  recu_numero: string | null;
-  recu_envoye_le: string | null;
-  clients: { id: string; nom: string; email: string | null } | null;
+  envoyee_le: string | null;
+  objet: string | null;
+  lignes: unknown;
+  clients: { id: string; nom: string; email: string | null; telephone: string | null } | null;
 };
 
 export default async function DetailFacture({ params }: { params: Promise<{ id: string }> }) {
@@ -47,7 +53,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
   const { data } = await supabase
     .from("factures")
     .select(
-      `${COLONNES_FACTURE}, fichier_chemin, donnees_extraites, relances_arretees, relances_en_pause_jusqu_au, mode_paiement, recu_numero, recu_envoye_le, clients(id, nom, email)`
+      `${COLONNES_FACTURE}, fichier_chemin, donnees_extraites, relances_arretees, relances_en_pause_jusqu_au, envoyee_le, objet, lignes, clients(id, nom, email, telephone)`
     )
     .eq("id", id)
     .maybeSingle();
@@ -58,14 +64,52 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
     notFound();
   }
 
-  const [{ data: clients }, { data: donneesRelances }] = await Promise.all([
+  const [{ data: clients }, { data: donneesRelances }, { data: donneesPaiements }] = await Promise.all([
     supabase.from("clients").select("id, nom").order("nom"),
     supabase
       .from("relances")
       .select("id, niveau, statut, prevue_le, envoyee_le")
       .eq("facture_id", id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("paiements")
+      .select(COLONNES_PAIEMENT)
+      .eq("facture_id", id)
+      .order("paye_le")
+      .order("created_at"),
   ]);
+  const paiements = (donneesPaiements ?? []) as Paiement[];
+  const reglement = calculerReglement(facture.montant_ttc, paiements);
+  const lignes = lignesDepuisBase(facture.lignes);
+
+  const parametres = user ? await lireParametres(supabase, user.id) : null;
+
+  // Rappel d'échéance : lu à part, pour que la page reste lisible avant le script 0007
+  const { data: suiviRappel, error: rappelIndisponible } = await supabase
+    .from("factures")
+    .select("rappel_echeance_envoye_le")
+    .eq("id", id)
+    .maybeSingle<{ rappel_echeance_envoye_le: string | null }>();
+  const rappelEnvoyeLe = suiviRappel?.rappel_echeance_envoye_le ?? null;
+
+  // Message WhatsApp prêt à envoyer, pour un client qui a un téléphone
+  const messageWhatsApp =
+    facture.clients?.telephone && !facture.brouillon && parametres
+      ? messageWhatsAppFacture({
+          numero: facture.numero ?? "",
+          montant: formaterMontant(facture.montant_ttc),
+          dateFacture: formaterDate(facture.emise_le),
+          echeance: formaterDate(facture.echeance),
+          reglement:
+            reglement.regle > 0
+              ? {
+                  dejaRegle: formaterMontant(reglement.regle),
+                  resteAPayer: formaterMontant(reglement.reste),
+                }
+              : null,
+          signature: signatureRelances(parametres),
+        })
+      : null;
   const relances = (donneesRelances ?? []) as Pick<
     Relance,
     "id" | "niveau" | "statut" | "prevue_le" | "envoyee_le"
@@ -106,7 +150,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
       {lienPdf && (
         <p className="mt-2 text-sm">
           <a href={lienPdf} target="_blank" rel="noopener noreferrer" className="lien">
-            Ouvrir le PDF d’origine
+            Ouvrir le PDF de la facture
           </a>
         </p>
       )}
@@ -160,8 +204,16 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
                 "—"
               )}
             </dd>
+            {facture.objet && (
+              <>
+                <dt className="text-stone-500">Objet</dt>
+                <dd>{facture.objet}</dd>
+              </>
+            )}
             <dt className="text-stone-500">Montant TTC</dt>
-            <dd className="font-medium">{formaterMontant(facture.montant_ttc)}</dd>
+            <dd className="font-medium">
+              <Montant valeur={facture.montant_ttc} />
+            </dd>
             <dt className="text-stone-500">Émise le</dt>
             <dd>{formaterDate(facture.emise_le)}</dd>
             <dt className="text-stone-500">Échéance</dt>
@@ -176,6 +228,34 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
               </>
             )}
           </dl>
+
+          {lignes.length > 0 && (
+            <div className="carte overflow-x-auto p-5">
+              <h2 className="font-titre text-lg font-semibold">Lignes</h2>
+              <table className="mt-3 w-full min-w-[440px] text-left text-sm">
+                <thead className="text-xs tracking-wide text-brun uppercase">
+                  <tr className="border-b border-grege">
+                    <th className="py-2">Désignation</th>
+                    <th className="py-2 text-right">Qté</th>
+                    <th className="py-2 text-right">Prix unitaire</th>
+                    <th className="py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-grege/70">
+                  {lignes.map((ligne, rang) => (
+                    <tr key={rang}>
+                      <td className="py-2 pr-3">{ligne.designation}</td>
+                      <td className="py-2 text-right font-mono">
+                        {ligne.quantite.toLocaleString("fr-FR")}
+                      </td>
+                      <td className="py-2 text-right font-mono">{formaterMontant(ligne.prix_unitaire)}</td>
+                      <td className="py-2 text-right font-mono">{formaterMontant(totalLigne(ligne))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {clientDetecte && (
             <div className="carte p-5 text-sm">
@@ -197,37 +277,108 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
           )}
 
           {!facture.brouillon && (
-            <div className="flex flex-wrap gap-2">
-              {facture.statut === "en_attente" ? (
-                <BoutonAction
-                  url={`/api/factures/${facture.id}/statut`}
-                  corps={{ statut: "payee" }}
-                  libelle="Marquer payée"
-                  libelleEnCours="Enregistrement…"
-                  confirmation="La facture passe en payée et toutes ses relances en attente sont annulées."
-                  succes="Facture marquée payée."
-                />
+            <div className="carte p-5">
+              <h2 className="font-titre text-lg font-semibold">Envoi au client</h2>
+              <p className="mt-2 text-sm text-stone-600">
+                {facture.envoyee_le
+                  ? `Facture envoyée le ${new Date(facture.envoyee_le).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
+                  : "Cette facture n’a pas encore été envoyée depuis l’application."}
+              </p>
+              {facture.clients?.email ? (
+                <div className="mt-3">
+                  <BoutonAction
+                    url={`/api/factures/${facture.id}/envoi`}
+                    libelle={facture.envoyee_le ? "Renvoyer la facture" : "Envoyer la facture"}
+                    libelleEnCours="Envoi…"
+                    confirmation={
+                      facture.fichier_chemin
+                        ? `La facture part à ${facture.clients.email}, avec son PDF en pièce jointe.`
+                        : `Cette facture n’a pas de PDF : ${facture.clients.email} recevra seulement son récapitulatif (numéro, montant, échéance).`
+                    }
+                    variante={facture.envoyee_le ? "secondaire" : "principal"}
+                  />
+                </div>
               ) : (
-                <BoutonAction
-                  url={`/api/factures/${facture.id}/statut`}
-                  corps={{ statut: "en_attente" }}
-                  libelle="Remettre en attente"
-                  libelleEnCours="Enregistrement…"
-                  confirmation="Le paiement est annulé : si la facture est en retard, ses relances reprennent. Un reçu déjà envoyé n’est pas rappelé."
-                  succes="Facture remise en attente."
-                  variante="secondaire"
-                />
+                !messageWhatsApp && (
+                  <p className="mt-2 alerte alerte-erreur text-sm">
+                    Ce client n’a ni e-mail ni téléphone.{" "}
+                    {facture.clients && (
+                      <Link href={`/clients/${facture.clients.id}`} className="lien">
+                        Compléter sa fiche
+                      </Link>
+                    )}
+                  </p>
+                )
+              )}
+
+              {messageWhatsApp && facture.clients?.telephone && (
+                <div className="mt-3">
+                  <a
+                    href={lienWhatsApp(facture.clients.telephone, messageWhatsApp)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-secondaire"
+                  >
+                    Envoyer par WhatsApp
+                  </a>
+                  <p className="mt-2 text-sm text-stone-500">
+                    WhatsApp s’ouvre avec le message déjà écrit.
+                    {facture.fichier_chemin && " Joignez-y le PDF de la facture avant d’envoyer."}
+                  </p>
+                </div>
               )}
             </div>
           )}
 
-          {!facture.brouillon && facture.statut === "payee" && (
-            <EnvoiRecu
+          {!facture.brouillon && facture.statut === "en_attente" && !rappelIndisponible && parametres && (
+            <div className="carte p-5">
+              <h2 className="font-titre text-lg font-semibold">Rappel avant l’échéance</h2>
+              <p className="mt-2 text-sm text-stone-600">
+                {rappelEnvoyeLe
+                  ? `Rappel envoyé le ${new Date(rappelEnvoyeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`
+                  : !facture.clients?.email
+                    ? "Ce client n’a pas d’adresse e-mail : aucun rappel ne peut partir."
+                    : !parametres.rappel_veille
+                      ? "Le rappel automatique est désactivé."
+                      : facture.echeance && facture.echeance >= aujourdhui
+                        ? `Un rappel partira la veille de l’échéance, le ${formaterDate(ajouterJours(facture.echeance, -1))}, quand vous ouvrirez l’application.`
+                        : "L’échéance est passée : ce sont les relances qui prennent le relais."}{" "}
+                {!rappelEnvoyeLe && !parametres.rappel_veille && (
+                  <Link href="/parametres" className="lien">
+                    L’activer dans les paramètres
+                  </Link>
+                )}
+              </p>
+              <p className="mt-1 text-sm text-stone-500">
+                {parametres.rib_chemin
+                  ? "Votre RIB est joint au rappel."
+                  : "Aucun RIB enregistré : déposez-le dans les paramètres pour qu’il soit joint."}
+              </p>
+              {facture.clients?.email && (
+                <div className="mt-3">
+                  <BoutonAction
+                    url={`/api/factures/${facture.id}/rappel`}
+                    libelle={rappelEnvoyeLe ? "Renvoyer le rappel" : "Envoyer le rappel maintenant"}
+                    libelleEnCours="Envoi…"
+                    confirmation={`Le rappel part tout de suite à ${facture.clients.email}${
+                      facture.fichier_chemin ? ", avec la facture" : ""
+                    }${parametres.rib_chemin ? (facture.fichier_chemin ? " et votre RIB" : ", avec votre RIB") : ""}.`}
+                    variante="secondaire"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {!facture.brouillon && (
+            <PaiementsFacture
+              key={`${paiements.length}-${reglement.reste}`}
               factureId={facture.id}
-              modeInitial={facture.mode_paiement}
+              paiements={paiements}
+              regle={reglement.regle}
+              reste={reglement.reste}
               emailClient={facture.clients?.email ?? null}
-              numeroRecu={facture.recu_numero}
-              envoyeLe={facture.recu_envoye_le}
+              aujourdhui={aujourdhui}
             />
           )}
 
@@ -245,10 +396,22 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
                 </p>
               )}
 
+              {facture.statut === "en_attente" && !facture.clients?.email && !facture.clients?.telephone && (
+                <p className="mt-2 alerte alerte-erreur text-sm">
+                  Ce client n’a ni e-mail ni téléphone : aucune relance ne peut être préparée.{" "}
+                  {facture.clients && (
+                    <Link href={`/clients/${facture.clients.id}`} className="lien">
+                      Compléter sa fiche
+                    </Link>
+                  )}
+                </p>
+              )}
+
               {relances.length === 0 ? (
                 <p className="mt-2 text-sm text-stone-600">
                   Aucune relance. La première est préparée dès le 3ᵉ jour de retard, et vous êtes
-                  prévenu par e-mail.
+                  prévenu par e-mail. Elle part par e-mail, ou par WhatsApp si le client n’a qu’un
+                  téléphone.
                 </p>
               ) : (
                 <ul className="mt-3 flex flex-col gap-2 text-sm">
