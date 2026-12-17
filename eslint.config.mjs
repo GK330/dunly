@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Site de documentation (VitePress), avec ses propres dépendances
+    "docs/**",
   ]),
 ]);
 
