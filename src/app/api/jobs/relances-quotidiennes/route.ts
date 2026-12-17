@@ -2,6 +2,7 @@ import { aujourdhuiParis } from "@/lib/facture";
 import { creerClientAdmin } from "@/lib/supabase/admin";
 import { envoyerRappelsEcheance } from "@/lib/taches/envoyer-rappels";
 import { releverReponses } from "@/lib/taches/relever-reponses";
+import { envoyerResumesDuMatin } from "@/lib/taches/telegram";
 import {
   classerReponsesEnAttente,
   envoyerRelancesDues,
@@ -51,6 +52,14 @@ export async function GET(request: Request) {
       console.error("Envoi des rappels d'échéance impossible :", erreur);
     }
 
+    // Point du matin sur Telegram, en dernier : il tient compte de tout ce qui précède
+    let resumes = { resumesEnvoyes: 0 };
+    try {
+      resumes = await envoyerResumesDuMatin(supabase, aujourdhui);
+    } catch (erreur) {
+      console.error("Envoi des résumés Telegram impossible :", erreur);
+    }
+
     return Response.json({
       aujourdhui,
       ...reprises,
@@ -59,6 +68,7 @@ export async function GET(request: Request) {
       reponsesRecues: releve.nouvelles,
       ...reponses,
       rappelsEnvoyes: rappels.envoyes,
+      ...resumes,
     });
   } catch (erreur) {
     console.error("Échec de la tournée des relances :", erreur);
