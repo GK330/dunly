@@ -29,7 +29,7 @@ export default async function Depenses() {
   const aujourdhui = aujourdhuiParis();
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="titre-page">Dépenses</h1>
         <a href={`/api/export?annee=${aujourdhui.slice(0, 4)}`} className="btn btn-secondaire">

@@ -43,7 +43,7 @@ export default async function ListeRelances() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <ActualisationTempsReel userId={user.id} tables={["relances", "factures"]} />
 
       <h1 className="titre-page">Relances</h1>
@@ -65,10 +65,10 @@ export default async function ListeRelances() {
       )}
 
       {relances.length > 0 && (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="carte mt-6 overflow-x-auto p-2">
+          <table className="tableau-fiches w-full md:min-w-[640px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b">
+              <tr className="border-b border-grege text-xs tracking-wide text-brun uppercase">
                 <th className="p-2">Facture</th>
                 <th className="p-2">Client</th>
                 <th className="p-2">Niveau</th>
@@ -79,8 +79,8 @@ export default async function ListeRelances() {
             </thead>
             <tbody>
               {relances.map((relance) => (
-                <tr key={relance.id} className="border-b align-top hover:bg-abricot/30">
-                  <td className="p-2">
+                <tr key={relance.id} className="border-b border-grege/70 align-top last:border-0 hover:bg-abricot/30">
+                  <td data-libelle="Facture" className="p-2">
                     {relance.factures ? (
                       <Link href={`/factures/${relance.factures.id}`} className="underline">
                         n° {relance.factures.numero}
@@ -92,11 +92,11 @@ export default async function ListeRelances() {
                       <Montant valeur={relance.factures ? Number(relance.factures.montant_ttc) : null} />
                     </p>
                   </td>
-                  <td className="p-2">{relance.factures?.clients?.nom ?? "—"}</td>
-                  <td className="p-2">
+                  <td data-libelle="Client" className="p-2">{relance.factures?.clients?.nom ?? "—"}</td>
+                  <td data-libelle="Niveau" className="p-2">
                     {relance.niveau} · {LIBELLES_NIVEAU[relance.niveau]}
                   </td>
-                  <td className="p-2">
+                  <td data-libelle="Prévue le" className="p-2">
                     {formaterDate(relance.prevue_le)}
                     {relance.envoyee_le && (
                       <p className="text-stone-500">
@@ -104,13 +104,13 @@ export default async function ListeRelances() {
                       </p>
                     )}
                   </td>
-                  <td className="p-2">
+                  <td data-libelle="Statut" className="p-2">
                     <BadgeRelance statut={relance.statut} />
                     {relance.contenu === null && relance.statut === "brouillon" && (
                       <p className="mt-1 text-stone-500">Rédaction en cours…</p>
                     )}
                   </td>
-                  <td className="p-2">
+                  <td data-libelle="" className="p-2">
                     <Link href={`/relances/${relance.id}`} className="lien">
                       {relance.statut === "brouillon" || relance.statut === "validee"
                         ? "Voir / modifier"

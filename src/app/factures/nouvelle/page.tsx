@@ -7,7 +7,7 @@ export default async function NouvelleFacture() {
   const { data: clients } = await supabase.from("clients").select("id, nom").order("nom");
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href="/factures" className="lien">
         ← Retour aux factures
       </Link>

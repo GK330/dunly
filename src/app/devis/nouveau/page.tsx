@@ -22,7 +22,7 @@ export default async function NouveauDevis({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href="/devis" className="lien">
         ← Retour aux devis
       </Link>

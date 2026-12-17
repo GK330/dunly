@@ -134,7 +134,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
     facture.brouillon && !facture.client_id && extraction?.client_nom ? extraction : null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       {user && <ActualisationTempsReel userId={user.id} tables={["factures", "relances"]} />}
 
       <Link href="/factures" className="lien">
@@ -232,7 +232,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
           {lignes.length > 0 && (
             <div className="carte overflow-x-auto p-5">
               <h2 className="font-titre text-lg font-semibold">Lignes</h2>
-              <table className="mt-3 w-full min-w-[440px] text-left text-sm">
+              <table className="mt-3 w-full sm:min-w-[440px] text-left text-sm">
                 <thead className="text-xs tracking-wide text-brun uppercase">
                   <tr className="border-b border-grege">
                     <th className="py-2">Désignation</th>

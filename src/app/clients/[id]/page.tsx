@@ -94,7 +94,7 @@ export default async function DetailClient({ params }: { params: Promise<{ id: s
   const risque = statistiques ? scoreDeRisque(statistiques) : null;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href="/clients" className="lien">
         ← Retour aux clients
       </Link>
