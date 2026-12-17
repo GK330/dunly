@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFermerFenetre } from "@/components/FenetreMobile";
 import { LIMITES } from "@/lib/facture";
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
 // Création d'un client, ou modification si un client est fourni
 export default function FormulaireClient({ client }: Props) {
   const router = useRouter();
+  const fermerFenetre = useFermerFenetre();
   const [nom, setNom] = useState(client?.nom ?? "");
   const [email, setEmail] = useState(client?.email ?? "");
   const [telephone, setTelephone] = useState(client?.telephone ?? "");
@@ -45,6 +47,7 @@ export default function FormulaireClient({ client }: Props) {
         setTelephone("");
         setSucces(`Client « ${donnees.nom} » ajouté.`);
       }
+      fermerFenetre();
       router.refresh();
     } catch {
       setErreur("Impossible de contacter le serveur.");

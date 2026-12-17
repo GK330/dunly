@@ -1,4 +1,5 @@
 import Link from "next/link";
+import FenetreMobile from "@/components/FenetreMobile";
 import FormulaireClient from "@/components/FormulaireClient";
 import type { Client } from "@/lib/facture";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -46,9 +47,11 @@ export default async function ListeClients() {
           </ul>
         </section>
 
-        <aside>
-          <h2 className="mb-3 font-titre text-lg font-semibold">Nouveau client</h2>
-          <FormulaireClient />
+        <aside className="order-first md:order-none">
+          <FenetreMobile titre="Nouveau client" bouton="Ajouter un client" classesBouton="btn btn-primaire w-full">
+            <h2 className="mb-3 hidden font-titre text-lg font-semibold md:block">Nouveau client</h2>
+            <FormulaireClient />
+          </FenetreMobile>
         </aside>
       </div>
     </main>

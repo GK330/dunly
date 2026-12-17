@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alarm, ChartLineUp, HourglassMedium, Receipt, ShoppingCart, Wallet } from "@phosphor-icons/react/ssr";
+import FenetreMobile from "@/components/FenetreMobile";
 import ActualisationTempsReel from "@/components/ActualisationTempsReel";
 import { GraphiqueCategories, GraphiqueEntreesDepenses } from "@/components/GraphiquesTableauDeBord";
 import Montant from "@/components/Montant";
@@ -165,7 +166,7 @@ export default async function TableauDeBord() {
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,400px)_1fr]">
         {/* Ticket du mois : ce que l'indépendant peut se verser, calculé ligne par ligne */}
         <section className="ticket-ombre" aria-label="Ticket du mois">
-          <div className="ticket rounded-t-2xl border border-grege bg-white p-6 pb-10">
+          <div className="ticket rounded-t-2xl border border-grege bg-white p-5 pb-9 md:p-6 md:pb-10">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold tracking-[0.18em] text-brun uppercase">
                 Ticket de {mois}
@@ -178,103 +179,105 @@ export default async function TableauDeBord() {
             </p>
             <MontantAnime
               montant={indicateurs.resteATeVerser}
-              className="mt-1 block font-titre text-5xl font-bold tracking-tight text-cacao"
+              className="mt-1 block font-titre text-4xl font-bold tracking-tight text-cacao sm:text-5xl"
             />
 
             <p className="mt-1 text-sm text-stone-500">
               soit {formaterEuros(indicateurs.resteATeVerser)}
             </p>
 
-            {parts.length > 0 && (
-              <div className="mt-6 border-t border-dashed border-grege pt-4 font-mono text-sm text-brun">
-                <p className="font-sans text-xs font-semibold tracking-[0.18em] uppercase">
-                  Paiement par paiement
-                </p>
-                <ul className="mt-3 space-y-4">
-                  {parts.map((part, index) => {
-                    const facture = factureParId.get(part.facture_id);
+            <FenetreMobile titre={`Ticket de ${mois}`} bouton="Voir le détail du calcul">
+              {parts.length > 0 && (
+                <div className="mt-6 border-t border-dashed border-grege pt-4 font-mono text-sm text-brun">
+                  <p className="font-sans text-xs font-semibold tracking-[0.18em] uppercase">
+                    Paiement par paiement
+                  </p>
+                  <ul className="mt-3 space-y-4">
+                    {parts.map((part, index) => {
+                      const facture = factureParId.get(part.facture_id);
 
-                    return (
-                      <li key={index}>
-                        <div className="flex justify-between gap-4 font-semibold text-cacao">
-                          <span className="min-w-0">
-                            <span className="block truncate">{facture?.clients?.nom ?? "Client"}</span>
-                            <span className="block text-xs font-normal text-brun">
-                              {facture ? `n° ${facture.numero} · ` : ""}
-                              {formaterDate(part.paye_le)}
+                      return (
+                        <li key={index}>
+                          <div className="flex justify-between gap-4 font-semibold text-cacao">
+                            <span className="min-w-0">
+                              <span className="block truncate">{facture?.clients?.nom ?? "Client"}</span>
+                              <span className="block text-xs font-normal text-brun">
+                                {facture ? `n° ${facture.numero} · ` : ""}
+                                {formaterDate(part.paye_le)}
+                              </span>
                             </span>
-                          </span>
-                          <span className="shrink-0 text-right">
-                            {formaterMontant(part.montant)}
-                            <EnEuros valeur={part.montant} />
-                          </span>
-                        </div>
-                        <dl className="mt-1 space-y-1 border-l-2 border-grege pl-3">
-                          <div className="flex justify-between gap-4">
-                            <dt>Entreprise {pourcentage} %</dt>
-                            <dd className="text-right text-cacao">
-                              {formaterMontant(part.pourEntreprise)}
-                              <EnEuros valeur={part.pourEntreprise} />
-                            </dd>
+                            <span className="shrink-0 text-right">
+                              {formaterMontant(part.montant)}
+                              <EnEuros valeur={part.montant} />
+                            </span>
                           </div>
-                          <div className="flex justify-between gap-4">
-                            <dt>Pour toi</dt>
-                            <dd className="text-right text-cacao">
-                              {formaterMontant(part.pourToi)}
-                              <EnEuros valeur={part.pourToi} />
-                            </dd>
-                          </div>
-                        </dl>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            <dl className="mt-6 space-y-2 border-t border-dashed border-grege pt-4 font-mono text-sm text-brun">
-              <div className="flex justify-between gap-4">
-                <dt>
-                  Encaissé ({indicateurs.nombrePaiementsCeMois} paiement
-                  {indicateurs.nombrePaiementsCeMois > 1 ? "s" : ""})
-                </dt>
-                <dd className="text-right text-cacao">{formaterMontant(indicateurs.encaisseCeMois)}<EnEuros valeur={indicateurs.encaisseCeMois} /></dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt>
-                  Dépenses ({indicateurs.nombreDepensesCeMois})
-                </dt>
-                <dd className="text-right text-cacao">− {formaterMontant(indicateurs.depensesCeMois)}<EnEuros valeur={indicateurs.depensesCeMois} /></dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt>Mis de côté pour l’entreprise {pourcentage} %</dt>
-                <dd className="text-right text-cacao">− {formaterMontant(indicateurs.aMettreDeCote)}<EnEuros valeur={indicateurs.aMettreDeCote} /></dd>
-              </div>
-              <div className="flex justify-between gap-4 border-t border-dashed border-grege pt-2 font-semibold text-cacao">
-                <dt>À te verser</dt>
-                <dd className="text-right">{formaterMontant(indicateurs.tuPeuxTeVerser)}<EnEuros valeur={indicateurs.tuPeuxTeVerser} /></dd>
-              </div>
-              {indicateurs.dejaVerse > 0 && (
-                <>
-                  <div className="flex justify-between gap-4">
-                    <dt>Déjà versé</dt>
-                    <dd className="text-right text-cacao">− {formaterMontant(indicateurs.dejaVerse)}<EnEuros valeur={indicateurs.dejaVerse} /></dd>
-                  </div>
-                  <div className="flex justify-between gap-4 border-t border-dashed border-grege pt-2 font-semibold text-cacao">
-                    <dt>Reste à te verser</dt>
-                    <dd className="text-right">{formaterMontant(indicateurs.resteATeVerser)}<EnEuros valeur={indicateurs.resteATeVerser} /></dd>
-                  </div>
-                </>
+                          <dl className="mt-1 space-y-1 border-l-2 border-grege pl-3">
+                            <div className="flex justify-between gap-4">
+                              <dt>Entreprise {pourcentage} %</dt>
+                              <dd className="text-right text-cacao">
+                                {formaterMontant(part.pourEntreprise)}
+                                <EnEuros valeur={part.pourEntreprise} />
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                              <dt>Pour toi</dt>
+                              <dd className="text-right text-cacao">
+                                {formaterMontant(part.pourToi)}
+                                <EnEuros valeur={part.pourToi} />
+                              </dd>
+                            </div>
+                          </dl>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               )}
-            </dl>
 
-            <p className="mt-5 text-xs text-brun">
-              Calculé sur les paiements reçus et les dépenses de ce mois-ci, sans IA. La part de
-              l’entreprise est prise sur chaque paiement ; les dépenses sont retirées du total.{" "}
-              <Link href="/parametres" className="lien">
-                Modifier le taux
-              </Link>
-            </p>
+              <dl className="mt-6 space-y-2 border-t border-dashed border-grege pt-4 font-mono text-sm text-brun">
+                <div className="flex justify-between gap-4">
+                  <dt>
+                    Encaissé ({indicateurs.nombrePaiementsCeMois} paiement
+                    {indicateurs.nombrePaiementsCeMois > 1 ? "s" : ""})
+                  </dt>
+                  <dd className="text-right text-cacao">{formaterMontant(indicateurs.encaisseCeMois)}<EnEuros valeur={indicateurs.encaisseCeMois} /></dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>
+                    Dépenses ({indicateurs.nombreDepensesCeMois})
+                  </dt>
+                  <dd className="text-right text-cacao">− {formaterMontant(indicateurs.depensesCeMois)}<EnEuros valeur={indicateurs.depensesCeMois} /></dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt>Mis de côté pour l’entreprise {pourcentage} %</dt>
+                  <dd className="text-right text-cacao">− {formaterMontant(indicateurs.aMettreDeCote)}<EnEuros valeur={indicateurs.aMettreDeCote} /></dd>
+                </div>
+                <div className="flex justify-between gap-4 border-t border-dashed border-grege pt-2 font-semibold text-cacao">
+                  <dt>À te verser</dt>
+                  <dd className="text-right">{formaterMontant(indicateurs.tuPeuxTeVerser)}<EnEuros valeur={indicateurs.tuPeuxTeVerser} /></dd>
+                </div>
+                {indicateurs.dejaVerse > 0 && (
+                  <>
+                    <div className="flex justify-between gap-4">
+                      <dt>Déjà versé</dt>
+                      <dd className="text-right text-cacao">− {formaterMontant(indicateurs.dejaVerse)}<EnEuros valeur={indicateurs.dejaVerse} /></dd>
+                    </div>
+                    <div className="flex justify-between gap-4 border-t border-dashed border-grege pt-2 font-semibold text-cacao">
+                      <dt>Reste à te verser</dt>
+                      <dd className="text-right">{formaterMontant(indicateurs.resteATeVerser)}<EnEuros valeur={indicateurs.resteATeVerser} /></dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+
+              <p className="mt-5 text-xs text-brun">
+                Calculé sur les paiements reçus et les dépenses de ce mois-ci, sans IA. La part de
+                l’entreprise est prise sur chaque paiement ; les dépenses sont retirées du total.{" "}
+                <Link href="/parametres" className="lien">
+                  Modifier le taux
+                </Link>
+              </p>
+            </FenetreMobile>
           </div>
         </section>
 

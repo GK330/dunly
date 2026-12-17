@@ -48,7 +48,7 @@ export default function BarreMobile() {
           <nav
             id="menu-plus"
             aria-label="Autres pages"
-            className="carte fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 grid grid-cols-2 gap-2 p-3"
+            className="carte fixed inset-x-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-50 mx-auto grid max-w-md grid-cols-2 gap-2 rounded-3xl p-3"
           >
             {AUTRES.map(({ href, libelle, Icone }) => {
               const actif = chemin.startsWith(href);
@@ -73,9 +73,9 @@ export default function BarreMobile() {
 
       <nav
         aria-label="Navigation principale"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-grege bg-white/95 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-5">
+        <ul className="entete grid grid-cols-5 rounded-full px-2 py-1.5">
           {ONGLETS.map(({ href, libelle, Icone }) => {
             const actif = !ouvert && chemin.startsWith(href);
             return (
@@ -84,8 +84,8 @@ export default function BarreMobile() {
                   href={href}
                   onClick={() => setOuvert(false)}
                   aria-current={actif ? "page" : undefined}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.7rem] font-medium ${
-                    actif ? "text-mandarine-fonce" : "text-brun"
+                  className={`relative flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[0.7rem] font-medium ${
+                    actif ? "bg-abricot/70 text-mandarine-fonce" : "text-brun"
                   }`}
                 >
                   <Icone weight={actif ? "fill" : "regular"} className="size-6" aria-hidden />
@@ -100,8 +100,8 @@ export default function BarreMobile() {
               aria-expanded={ouvert}
               aria-controls="menu-plus"
               onClick={() => setOuvert(!ouvert)}
-              className={`flex w-full flex-col items-center gap-0.5 rounded-xl py-1.5 text-[0.7rem] font-medium ${
-                ouvert || dansAutres ? "text-mandarine-fonce" : "text-brun"
+              className={`relative flex w-full flex-col items-center gap-0.5 rounded-full py-1.5 text-[0.7rem] font-medium ${
+                ouvert || dansAutres ? "bg-abricot/70 text-mandarine-fonce" : "text-brun"
               }`}
             >
               <DotsThreeOutline weight={ouvert || dansAutres ? "fill" : "regular"} className="size-6" aria-hidden />

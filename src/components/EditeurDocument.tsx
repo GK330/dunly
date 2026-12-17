@@ -335,7 +335,7 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
       </section>
 
       {/* Total et actions : toujours visibles en bas de l'écran pendant la saisie */}
-      <section className="carte sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 shadow-lg md:bottom-3 md:gap-4 md:p-5">
+      <section className="carte sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 shadow-lg md:bottom-3 md:gap-4 md:p-5">
         <div className="flex items-baseline gap-2 md:block">
           <p className="text-sm text-brun">Total</p>
           <p className="font-titre text-xl font-bold tracking-tight text-cacao md:text-3xl">{formaterMontant(total)}</p>
