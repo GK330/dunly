@@ -1,4 +1,4 @@
-import { estAdresseAutorisee } from "@/lib/acces";
+import { peutCreerUnCompte } from "@/lib/acces";
 import { lireInscription } from "@/lib/inscription";
 import { verifierLogo } from "@/lib/logo";
 import { enregistrerLogo } from "@/lib/logo-serveur";
@@ -31,9 +31,10 @@ export async function POST(request: Request) {
     // Vérifié avant toute création : un logo refusé ne laisse aucun compte derrière lui
     verifierLogo(new Uint8Array(await logo.arrayBuffer()));
 
-    if (!estAdresseAutorisee(saisie.email)) {
+    const code = formulaire.get("code");
+    if (!peutCreerUnCompte(saisie.email, typeof code === "string" ? code : "")) {
       return Response.json(
-        { erreur: "Cette adresse n'a pas encore été invitée. Demandez un accès à l'équipe." },
+        { erreur: "Code d'invitation incorrect. Demandez-le à la personne qui vous a invité." },
         { status: 403 }
       );
     }
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
       email: saisie.email,
       password: saisie.motDePasse,
       email_confirm: true,
+      // Marque posée par le serveur, que le compte ne peut pas modifier lui-même
+      app_metadata: { invite: true },
     });
 
     if (error || !data.user) {

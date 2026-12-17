@@ -22,6 +22,7 @@ export default function FormulaireInscription() {
   const [entreprise, setEntreprise] = useState("");
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
+  const [code, setCode] = useState("");
   const [adresse, setAdresse] = useState("");
   const [telephone, setTelephone] = useState("");
   const [immatriculation, setImmatriculation] = useState("");
@@ -82,6 +83,7 @@ export default function FormulaireInscription() {
     formulaire.set("entreprise", entreprise);
     formulaire.set("email", email);
     formulaire.set("motDePasse", motDePasse);
+    formulaire.set("code", code);
     formulaire.set("coordonnees", coordonnees);
     formulaire.set("logo", logo);
 
@@ -252,7 +254,7 @@ export default function FormulaireInscription() {
 
             <div>
               <label htmlFor="mot-de-passe" className="block font-medium">
-                Mot de passe
+                Mot de passe <span className="text-sm font-normal text-brun">· 8 caractères au minimum</span>
               </label>
               <input
                 id="mot-de-passe"
@@ -265,7 +267,21 @@ export default function FormulaireInscription() {
                 onChange={(evenement) => setMotDePasse(evenement.target.value)}
                 className="champ mt-1"
               />
-              <p className="mt-1 text-sm text-brun">8 caractères au minimum.</p>
+            </div>
+
+            <div>
+              <label htmlFor="code" className="block font-medium">
+                Code d’invitation
+              </label>
+              <input
+                id="code"
+                maxLength={100}
+                autoComplete="off"
+                value={code}
+                onChange={(evenement) => setCode(evenement.target.value)}
+                placeholder="Reçu avec votre invitation"
+                className="champ mt-1"
+              />
             </div>
           </>
         )}
