@@ -335,15 +335,15 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
       </section>
 
       {/* Total et actions : toujours visibles en bas de l'écran pendant la saisie */}
-      <section className="carte sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-4 p-5 shadow-lg">
-        <div>
+      <section className="carte sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 shadow-lg md:bottom-3 md:gap-4 md:p-5">
+        <div className="flex items-baseline gap-2 md:block">
           <p className="text-sm text-brun">Total</p>
-          <p className="font-titre text-3xl font-bold tracking-tight text-cacao">{formaterMontant(total)}</p>
+          <p className="font-titre text-xl font-bold tracking-tight text-cacao md:text-3xl">{formaterMontant(total)}</p>
           <p className="text-sm text-stone-500">{formaterEuros(total)}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
           {!pret && (
-            <p className="w-full text-sm text-stone-500 sm:w-auto">
+            <p className="hidden w-full text-sm text-stone-500 sm:block sm:w-auto">
               Choisissez un client et complétez chaque ligne.
             </p>
           )}
@@ -351,11 +351,11 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
             type="button"
             onClick={apercu}
             disabled={!pret || action !== null}
-            className="btn btn-secondaire"
+            className="btn btn-secondaire flex-1 md:flex-none"
           >
             {action === "apercu" ? "Préparation…" : "Aperçu du PDF"}
           </button>
-          <button type="submit" disabled={!pret || action !== null} className="btn btn-primaire">
+          <button type="submit" disabled={!pret || action !== null} className="btn btn-primaire flex-1 md:flex-none">
             {action === "creation" ? "Création…" : textes.creer}
           </button>
         </div>

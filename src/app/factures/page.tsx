@@ -49,7 +49,7 @@ export default async function ListeFactures({
     .filter((facture) => !filtreActif || facture.affiche === filtreActif);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       {user && <ActualisationTempsReel userId={user.id} tables={["factures"]} />}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -94,7 +94,7 @@ export default async function ListeFactures({
 
       {factures.length > 0 && (
         <div className="carte mt-6 overflow-x-auto p-2">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          <table className="tableau-fiches w-full md:min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-grege text-xs tracking-wide text-brun uppercase">
                 <th className="px-3 py-2.5">Numéro</th>
@@ -107,12 +107,12 @@ export default async function ListeFactures({
             <tbody>
               {factures.map((facture) => (
                 <tr key={facture.id} className="border-b border-grege/70 last:border-0 hover:bg-abricot/30">
-                  <td className="px-3 py-2.5">
+                  <td data-libelle="Numéro" className="px-3 py-2.5">
                     <Link href={`/factures/${facture.id}`} className="lien font-mono whitespace-nowrap">
                       {facture.numero ?? "Sans numéro"}
                     </Link>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-libelle="Client" className="px-3 py-2.5">
                     {facture.clients?.nom ??
                       (facture.client_detecte ? (
                         <span className="italic text-stone-500">
@@ -122,9 +122,9 @@ export default async function ListeFactures({
                         "—"
                       ))}
                   </td>
-                  <td className="px-3 py-2.5 text-right"><Montant valeur={facture.montant_ttc} /></td>
-                  <td className="px-3 py-2.5">{formaterDate(facture.echeance)}</td>
-                  <td className="px-3 py-2.5">
+                  <td data-libelle="Montant TTC" className="px-3 py-2.5 text-right"><Montant valeur={facture.montant_ttc} /></td>
+                  <td data-libelle="Échéance" className="px-3 py-2.5">{formaterDate(facture.echeance)}</td>
+                  <td data-libelle="Statut" className="px-3 py-2.5">
                     {facture.etat_analyse === "en_cours" ? (
                       <LectureIALigne />
                     ) : facture.etat_analyse === "erreur" ? (

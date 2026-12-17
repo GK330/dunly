@@ -53,7 +53,7 @@ export default async function MessageClient({ params }: { params: Promise<{ id: 
   const numeros = new Map(factures.map((facture) => [facture.id, facture.numero]));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <Link href={`/clients/${client.id}`} className="lien">
         ← Retour à la fiche de {client.nom}
       </Link>

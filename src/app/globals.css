@@ -191,3 +191,75 @@ input[type="checkbox"] {
     animation: none;
   }
 }
+
+/* Téléphone : la barre d'onglets est fixée en bas, le contenu s'arrête au-dessus d'elle */
+@media (max-width: 767px) {
+  body:has(.barre-mobile) {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Une colonne de grille ne s'élargit jamais au-delà de l'écran à cause d'un contenu long */
+main .grid > * {
+  min-width: 0;
+}
+
+main dd {
+  overflow-wrap: anywhere;
+}
+
+/* Tableau de liste : sur téléphone, chaque ligne devient une fiche, le nom de la colonne à gauche */
+@media (max-width: 767px) {
+  .tableau-fiches {
+    min-width: 0;
+  }
+
+  .tableau-fiches thead {
+    display: none;
+  }
+
+  .tableau-fiches,
+  .tableau-fiches tbody,
+  .tableau-fiches tr,
+  .tableau-fiches td {
+    display: block;
+  }
+
+  .tableau-fiches tr {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .tableau-fiches td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0.25rem;
+    text-align: right;
+  }
+
+  .tableau-fiches td::before {
+    content: attr(data-libelle);
+    flex-shrink: 0;
+    color: var(--color-brun);
+    font-size: 0.8rem;
+    text-align: left;
+  }
+
+  .tableau-fiches td:first-child {
+    display: block;
+    padding-bottom: 0.35rem;
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .tableau-fiches td:first-child::before,
+  .tableau-fiches td[data-libelle=""]::before {
+    content: none;
+  }
+
+  .tableau-fiches td[data-libelle=""] {
+    justify-content: flex-start;
+    padding-top: 0.4rem;
+  }
+}

@@ -44,7 +44,7 @@ export default async function ListeReponses() {
   const reponses = (data ?? []) as unknown as Reponse[];
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <ActualisationTempsReel userId={user.id} tables={["reponses_clients"]} />
 
       <h1 className="titre-page">Réponses des clients</h1>

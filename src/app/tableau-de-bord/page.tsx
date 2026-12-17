@@ -131,7 +131,7 @@ export default async function TableauDeBord() {
   const aVerifier = factures.filter((f) => f.brouillon && f.etat_analyse !== "en_cours").length;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       <ActualisationTempsReel userId={user.id} tables={["factures"]} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -326,10 +326,10 @@ export default async function TableauDeBord() {
                   <li key={facture.id}>
                     <Link
                       href={`/factures/${facture.id}`}
-                      className="flex items-center justify-between gap-4 rounded-lg px-2 py-3 transition hover:bg-abricot/40"
+                      className="flex flex-col gap-1 rounded-lg px-2 py-3 transition hover:bg-abricot/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">
+                        <span className="block font-medium sm:truncate">
                           {facture.clients?.nom ?? "—"}
                         </span>
                         <span className="font-mono text-xs text-brun">n° {facture.numero}</span>
