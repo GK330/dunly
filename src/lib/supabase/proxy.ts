@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { estAdresseAutorisee } from "@/lib/acces";
+import { estCompteAutorise } from "@/lib/acces";
 
 // Les routes /api vérifient elles-mêmes la session (ou leur secret, pour le webhook et la tournée)
 const CHEMINS_PUBLICS = ["/connexion", "/inscription", "/auth", "/api"];
@@ -37,7 +37,7 @@ export async function mettreAJourSession(request: NextRequest) {
   const cheminPublic = chemin === "/" || CHEMINS_PUBLICS.some((prefixe) => chemin.startsWith(prefixe));
 
   // Compte connecté mais non autorisé : aucune page ni aucune route ne lui répond
-  if (user && !estAdresseAutorisee(user.email)) {
+  if (user && !estCompteAutorise({ email: user.email, invite: user.app_metadata?.invite === true })) {
     return chemin.startsWith("/api")
       ? NextResponse.json({ erreur: "Accès refusé." }, { status: 403 })
       : new NextResponse("Accès refusé : cette adresse n'est pas autorisée.", { status: 403 });
