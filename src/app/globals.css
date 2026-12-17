@@ -195,7 +195,7 @@ input[type="checkbox"] {
 /* Téléphone : la barre d'onglets est fixée en bas, le contenu s'arrête au-dessus d'elle */
 @media (max-width: 767px) {
   body:has(.barre-mobile) {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
   }
 }
 

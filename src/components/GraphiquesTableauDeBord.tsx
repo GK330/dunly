@@ -44,22 +44,63 @@ type Serie = { nom: string; couleur: string; valeurs: number[] };
 // Position horizontale d'un mois, en pourcentage : au centre de sa colonne
 const abscisse = (rang: number, nombre: number) => ((rang + 0.5) / nombre) * 100;
 
+type Point = { x: number; y: number };
+
+// Courbe lissée qui passe par chaque point sans jamais le dépasser : un mois à zéro reste à zéro
+export function tracerCourbe(points: Point[]): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  const pentes = points.slice(1).map((point, rang) => (point.y - points[rang].y) / (point.x - points[rang].x));
+  const tangentes = points.map((_, rang) => {
+    if (rang === 0) return pentes[0];
+    if (rang === points.length - 1) return pentes[rang - 1];
+    // Sommet ou creux : tangente horizontale, pour ne pas dépasser la valeur réelle
+    return pentes[rang - 1] * pentes[rang] <= 0 ? 0 : (pentes[rang - 1] + pentes[rang]) / 2;
+  });
+
+  pentes.forEach((pente, rang) => {
+    if (pente === 0) {
+      tangentes[rang] = 0;
+      tangentes[rang + 1] = 0;
+      return;
+    }
+    const avant = tangentes[rang] / pente;
+    const apres = tangentes[rang + 1] / pente;
+    const norme = Math.hypot(avant, apres);
+    if (norme > 3) {
+      tangentes[rang] = (3 * avant * pente) / norme;
+      tangentes[rang + 1] = (3 * apres * pente) / norme;
+    }
+  });
+
+  const arrondi = (valeur: number) => Math.round(valeur * 100) / 100;
+  let trace = `M ${arrondi(points[0].x)} ${arrondi(points[0].y)}`;
+  for (let rang = 0; rang < points.length - 1; rang++) {
+    const depart = points[rang];
+    const arrivee = points[rang + 1];
+    const tiers = (arrivee.x - depart.x) / 3;
+    trace += ` C ${arrondi(depart.x + tiers)} ${arrondi(depart.y + tangentes[rang] * tiers)}, ${arrondi(arrivee.x - tiers)} ${arrondi(arrivee.y - tangentes[rang + 1] * tiers)}, ${arrondi(arrivee.x)} ${arrondi(arrivee.y)}`;
+  }
+  return trace;
+}
+
 function Courbe({ serie, plafond }: { serie: Serie; plafond: number }) {
   const nombre = serie.valeurs.length;
-  const points = serie.valeurs.map(
-    (valeur, rang) => `${abscisse(rang, nombre)},${100 - (valeur / plafond) * 100}`
+  const trace = tracerCourbe(
+    serie.valeurs.map((valeur, rang) => ({ x: abscisse(rang, nombre), y: 100 - (valeur / plafond) * 100 }))
   );
 
   return (
     <>
       {/* Voile léger sous la courbe, pour la rattacher à l'axe */}
-      <polygon
-        points={`${abscisse(0, nombre)},100 ${points.join(" ")} ${abscisse(nombre - 1, nombre)},100`}
+      <path
+        d={`${trace} L ${abscisse(nombre - 1, nombre)} 100 L ${abscisse(0, nombre)} 100 Z`}
         fill={serie.couleur}
         opacity={0.08}
       />
-      <polyline
-        points={points.join(" ")}
+      <path
+        d={trace}
         fill="none"
         stroke={serie.couleur}
         strokeWidth={2.5}
