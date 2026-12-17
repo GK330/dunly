@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de refactorisation : vertical slices et screaming architecture</title>
+<meta name="claude:search" content="Plan de refactorisation d'une application de facturation vers des vertical slices et une screaming architecture : un fichier de cas d'usage par fonctionnalité, appelé par la route, qui délègue l'accès aux données à un dépôt (repository). Page à lire avec schémas avant/après, catalogue des cas d'usage, étapes de migration, et analyse de l'impact sur la lisibilité et les tests unitaires.">
+<style>
+  :root {
+    --fond: #faf8f5; --carte: #ffffff; --texte: #1f1b16; --doux: #6b635a; --trait: #e6e0d8;
+    --accent: #c2570c; --accent-clair: #f6dcc6;
+    --bon: #1f7a4d; --bon-fond: #e3f3ea; --moyen: #96650a; --moyen-fond: #fbf0d3; --mauvais: #b3261e; --mauvais-fond: #fbe4e2;
+    --bleu: #1d5fa8; --bleu-fond: #e2eefb; --code: #f1ece5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #17140f; --carte: #211d17; --texte: #f1ebe3; --doux: #a89e92; --trait: #3a332a;
+      --accent: #f0935a; --accent-clair: #4a2c17;
+      --bon: #6fd3a0; --bon-fond: #173326; --moyen: #f0c35c; --moyen-fond: #3a2e10; --mauvais: #ff9b93; --mauvais-fond: #401c19;
+      --bleu: #8fc0f5; --bleu-fond: #16293f; --code: #2c261e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.9rem; margin: 0 0 8px; line-height: 1.25; }
+  h2 { font-size: 1.45rem; margin: 56px 0 12px; padding-top: 16px; border-top: 2px solid var(--trait); }
+  h3 { font-size: 1.08rem; margin: 28px 0 10px; }
+  p { margin: 0 0 12px; } ul, ol { margin: 0 0 12px; }
+  .intro { color: var(--doux); max-width: 72ch; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; font: 0.86em Consolas, monospace; overflow-wrap: anywhere; }
+  pre { margin: 0; background: var(--code); border-radius: 8px; padding: 12px 14px; font: 0.82rem/1.55 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+  nav a { color: var(--accent); text-decoration: none; border: 1px solid var(--trait); background: var(--carte); padding: 5px 12px; border-radius: 999px; font-size: 0.9rem; }
+  nav a:hover { border-color: var(--accent); }
+  .carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+  .grille { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .grille .carte { margin: 0; } .grille h3 { margin-top: 0; }
+  .etat { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+  .etat.bon { background: var(--bon-fond); color: var(--bon); }
+  .etat.moyen { background: var(--moyen-fond); color: var(--moyen); }
+  .etat.mauvais { background: var(--mauvais-fond); color: var(--mauvais); }
+  .a-retenir { border-left: 4px solid var(--accent); background: var(--accent-clair); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  /* schémas */
+  .schema { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; }
+  .schema .fleche { font-size: 1.6rem; color: var(--accent); text-align: center; align-self: center; }
+  .colonne h4, .titre-col { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--doux); }
+  .bloc { border: 1px solid var(--trait); border-radius: 8px; padding: 8px 12px; margin: 6px 0; font-size: 0.88rem; background: var(--fond); }
+  .bloc small { color: var(--doux); display: block; }
+  .bloc.gros { border: 2px solid var(--mauvais); background: var(--mauvais-fond); padding: 14px; }
+  .bloc.gros ul { margin: 8px 0 0; padding-left: 18px; }
+  .chaine { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: stretch; }
+  .chaine .fleche { align-self: center; font-size: 1.5rem; color: var(--accent); }
+  .maillon { border-radius: 10px; padding: 14px; border: 2px solid var(--trait); }
+  .maillon h4 { margin: 0 0 2px; font-size: 1rem; }
+  .maillon .role { font-size: 0.8rem; color: var(--doux); margin-bottom: 8px; }
+  .maillon ul { margin: 0; padding-left: 18px; font-size: 0.88rem; }
+  .maillon.controleur { border-color: var(--bleu); background: var(--bleu-fond); }
+  .maillon.casusage { border-color: var(--accent); background: var(--accent-clair); }
+  .maillon.depot { border-color: var(--bon); background: var(--bon-fond); }
+  @media (max-width: 760px) {
+    .schema, .chaine { grid-template-columns: 1fr; }
+    .schema .fleche, .chaine .fleche { transform: rotate(90deg); text-align: center; }
+  }
+  .arbre { font: 0.85rem/1.7 Consolas, monospace; white-space: pre; overflow-x: auto; margin: 0; background: transparent; padding: 0; }
+  .arbre b { color: var(--accent); } .arbre i { color: var(--doux); font-style: normal; }
+  /* tableaux */
+  .defile { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.89rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+  th { color: var(--doux); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .exemple { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .exemple h4 { margin: 0 0 6px; font-size: 0.88rem; }
+  .avant { color: var(--mauvais); } .apres { color: var(--bon); }
+  @media (max-width: 760px) { .exemple { grid-template-columns: 1fr; } }
+  .etapes { list-style: none; padding: 0; margin: 14px 0; counter-reset: e; }
+  .etapes li { counter-increment: e; position: relative; padding: 0 0 18px 48px; border-left: 2px solid var(--trait); margin-left: 16px; }
+  .etapes li:last-child { border-left-color: transparent; }
+  .etapes li::before { content: counter(e); position: absolute; left: -17px; top: -2px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .etapes p { margin: 2px 0 6px; font-size: 0.93rem; }
+  .pastilles { display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Plan de refactorisation vers des vertical slices et une screaming architecture</h1>
+<p class="intro">Ce document propose un plan pour réorganiser le code de l'application de facturation, puis analyse le résultat : impact sur la lisibilité et avantages pour les tests unitaires. C'est un plan : aucun fichier du projet n'a été modifié.</p>
+
+<nav>
+  <a href="#idees">Les deux idées</a>
+  <a href="#aujourdhui">Aujourd'hui</a>
+  <a href="#cible">Cible</a>
+  <a href="#catalogue">Cas d'usage</a>
+  <a href="#exemple">Exemple</a>
+  <a href="#plan">Plan</a>
+  <a href="#lisibilite">Lisibilité</a>
+  <a href="#tests">Tests unitaires</a>
+  <a href="#limites">Limites</a>
+</nav>
+
+<h2 id="idees">Les deux idées</h2>
+<div class="grille">
+  <div class="carte">
+    <h3>Vertical slice</h3>
+    <p>Les fichiers sont rangés par fonctionnalité métier (paiements, relances, devis) et non par type technique (composants, routes, outils). Tout ce qui sert une fonctionnalité vit dans le même dossier.</p>
+  </div>
+  <div class="carte">
+    <h3>Screaming architecture</h3>
+    <p>La logique métier de chaque action est centralisée dans un fichier de <b>cas d'usage</b> (use case) qui porte le nom de l'action. En ouvrant le dossier, on lit ce que fait l'application : elle « crie » son métier.</p>
+  </div>
+</div>
+
+<div class="carte">
+  <p class="titre-col">La chaîne visée pour chaque action</p>
+  <div class="chaine">
+    <div class="maillon controleur">
+      <h4>Contrôleur</h4>
+      <div class="role">la route Next.js (<code>route.ts</code>)</div>
+      <ul><li>vérifie la connexion</li><li>lit la requête</li><li>appelle le cas d'usage</li><li>traduit le résultat en réponse HTTP</li></ul>
+    </div>
+    <div class="fleche">→</div>
+    <div class="maillon casusage">
+      <h4>Cas d'usage</h4>
+      <div class="role">un fichier par action métier</div>
+      <ul><li>vérifie les règles métier</li><li>enchaîne les étapes</li><li>ne connaît ni HTTP ni SQL</li></ul>
+    </div>
+    <div class="fleche">→</div>
+    <div class="maillon depot">
+      <h4>Dépôt</h4>
+      <div class="role">repository : accès aux données</div>
+      <ul><li>lit et écrit dans Supabase</li><li>aucune règle métier</li><li>remplaçable par une version en mémoire</li></ul>
+    </div>
+  </div>
+</div>
+
+<!-- ============ AUJOURD'HUI ============ -->
+<h2 id="aujourdhui">Le code aujourd'hui</h2>
+<p>Deux constats, détaillés dans <code>ANALYSE-ARCHITECTURE.md</code> et <code>ANALYSE-CLEAN-CODE.md</code>.</p>
+<div class="grille">
+  <div class="carte">
+    <h3>1. Rangement technique</h3>
+    <p><code>src/components/</code> (26 composants à plat), <code>src/lib/</code> (53 fichiers), <code>tests/</code>. Seul <code>src/app/</code> est rangé par fonctionnalité, parce que Next.js l'impose.</p>
+    <p>Les relances sont réparties dans 5 dossiers.</p>
+  </div>
+  <div class="carte">
+    <h3>2. La route fait tout</h3>
+    <p>Les 33 routes contiennent à la fois la lecture de la requête, les règles métier et les requêtes à la base. Il n'existe ni cas d'usage ni dépôt.</p>
+    <p>Les noms de fichiers sont tous <code>route.ts</code> : ils ne disent rien de l'action.</p>
+  </div>
+</div>
+
+<h3>Exemple réel : enregistrer un paiement</h3>
+<p>Fichier <code>src/app/api/factures/[id]/paiements/route.ts</code>, fonction <code>POST</code>, 79 lignes. Elle mélange trois rôles :</p>
+<div class="carte defile">
+<table>
+<tr><th>Lignes</th><th>Ce que fait le code</th><th>Rôle</th></tr>
+<tr><td>41-47</td><td>crée le client Supabase, vérifie la connexion et l'identifiant</td><td><span class="etat" style="background:var(--bleu-fond);color:var(--bleu)">contrôleur</span></td></tr>
+<tr><td>50-56</td><td>lit le montant, la date et le mode de paiement</td><td><span class="etat" style="background:var(--bleu-fond);color:var(--bleu)">contrôleur</span></td></tr>
+<tr><td>57-59</td><td>refuse une date dans le futur</td><td><span class="etat moyen">règle métier</span></td></tr>
+<tr><td>18-35, 61</td><td>lit la facture et ses paiements</td><td><span class="etat bon">accès aux données</span></td></tr>
+<tr><td>65-75</td><td>refuse un brouillon, une facture soldée, un montant supérieur au reste</td><td><span class="etat moyen">règle métier</span></td></tr>
+<tr><td>77-81</td><td>insère le paiement</td><td><span class="etat bon">accès aux données</span></td></tr>
+<tr><td>83-92</td><td>si le reste est à zéro, passe la facture en « payée »</td><td><span class="etat moyen">règle métier</span> + <span class="etat bon">données</span></td></tr>
+<tr><td>96-103</td><td>annule les relances en attente, en prépare une nouvelle s'il reste un solde</td><td><span class="etat moyen">règle métier</span> + <span class="etat bon">données</span></td></tr>
+<tr><td>105-112</td><td>compose la réponse HTTP</td><td><span class="etat" style="background:var(--bleu-fond);color:var(--bleu)">contrôleur</span></td></tr>
+</table>
+</div>
+<p>Pour tester la règle « le montant ne dépasse pas le reste à payer », il faut aujourd'hui une requête HTTP, une session et une base de données.</p>
+
+<!-- ============ CIBLE ============ -->
+<h2 id="cible">L'architecture cible</h2>
+<div class="carte schema">
+  <div class="colonne">
+    <h4>Aujourd'hui : rangé par type</h4>
+<pre class="arbre">src/
+  app/
+    api/factures/[id]/paiements/route.ts
+    api/paiements/[id]/recu/route.ts
+    factures/[id]/page.tsx
+  components/
+    PaiementsFacture.tsx
+    <i>… 25 autres composants</i>
+  lib/
+    paiements.ts
+    recu.ts
+    recu-pdf.ts
+    recu-serveur.ts
+    <i>… 49 autres fichiers</i>
+tests/
+  recu.test.ts</pre>
+  </div>
+  <div class="fleche">→</div>
+  <div class="colonne">
+    <h4>Cible : le dossier « crie » le métier</h4>
+<pre class="arbre">src/
+  app/  <i>routes et pages, très courtes</i>
+  fonctionnalites/
+    paiements/
+      <b>enregistrer-paiement.cas-usage.ts</b>
+      <b>supprimer-paiement.cas-usage.ts</b>
+      <b>envoyer-recu.cas-usage.ts</b>
+      paiements.depot.ts
+      paiements.depot.supabase.ts
+      reglement.ts  <i>calculs purs</i>
+      recu-pdf.ts
+      PaiementsFacture.tsx
+      enregistrer-paiement.test.ts
+    relances/
+    factures/
+    devis/
+    <i>…</i>
+  partage/  <i>supabase, messagerie, ia, validation</i></pre>
+  </div>
+</div>
+
+<h3>Les règles de la cible</h3>
+<ol>
+  <li><b>Un cas d'usage = un fichier = une action métier</b>, nommée par un verbe : <code>enregistrer-paiement</code>, <code>envoyer-relance</code>, <code>transformer-devis-en-facture</code>.</li>
+  <li><b>Le cas d'usage reçoit ses dépendances en paramètre</b> : dépôts, messagerie, horloge. Il n'importe jamais Supabase directement.</li>
+  <li><b>Le dépôt est décrit par une interface</b> (<code>paiements.depot.ts</code>) et réalisé à part (<code>paiements.depot.supabase.ts</code>).</li>
+  <li><b>La route ne contient plus de règle métier.</b></li>
+  <li><b>Une fonctionnalité n'utilise une autre fonctionnalité que par ses cas d'usage ou ses dépôts</b>, jamais par ses fichiers internes.</li>
+</ol>
+<div class="a-retenir">Particularité du projet : la sécurité repose sur les règles de la base (Row Level Security). Le dépôt Supabase est donc construit avec le client de la session de l'utilisateur, créé par la route. Le cas d'usage n'a pas à s'en occuper.</div>
+
+<!-- ============ CATALOGUE ============ -->
+<h2 id="catalogue">Catalogue des cas d'usage</h2>
+<p>Liste établie à partir des 33 routes existantes et des traitements de <code>src/lib/taches/</code>. Chaque ligne devient un fichier <code>.cas-usage.ts</code>.</p>
+<div class="carte defile">
+<table>
+<tr><th>Fonctionnalité</th><th>Cas d'usage</th><th>Dépôts utilisés</th></tr>
+<tr><td><b>factures</b></td><td>créer une facture · importer une facture PDF · analyser une facture · valider ou modifier une facture · supprimer une facture · confirmer le client détecté · envoyer une facture · envoyer un rappel d'échéance</td><td>factures, clients, paramètres, fichiers</td></tr>
+<tr><td><b>devis</b></td><td>créer un devis · modifier un devis · supprimer un devis · envoyer un devis · transformer un devis en facture</td><td>devis, factures, clients</td></tr>
+<tr><td><b>paiements</b></td><td>enregistrer un paiement · supprimer un paiement · envoyer un reçu</td><td>paiements, factures, relances</td></tr>
+<tr><td><b>relances</b></td><td>préparer les relances · rédiger une relance · modifier une relance · changer le statut d'une relance · ajouter ou retirer une pièce jointe · envoyer une relance</td><td>relances, factures, paramètres, fichiers</td></tr>
+<tr><td><b>réponses</b></td><td>relever les réponses · classer une réponse · corriger la catégorie d'une réponse</td><td>réponses, relances, clients</td></tr>
+<tr><td><b>clients</b></td><td>créer un client · modifier un client · supprimer un client · rédiger un message · envoyer un message libre</td><td>clients, factures, paiements, paramètres</td></tr>
+<tr><td><b>dépenses</b></td><td>enregistrer une dépense · modifier une dépense · supprimer une dépense</td><td>dépenses</td></tr>
+<tr><td><b>tableau de bord</b></td><td>calculer les indicateurs du mois · exporter la comptabilité</td><td>factures, paiements, dépenses</td></tr>
+<tr><td><b>paramètres</b></td><td>modifier les paramètres · déposer le RIB · retirer le RIB</td><td>paramètres, fichiers</td></tr>
+</table>
+</div>
+<p>Dépendances extérieures communes, rangées dans <code>partage/</code> et passées de la même façon : <code>Messagerie</code> (envoi d'e-mails), <code>ModeleIA</code> (rédaction et classement), <code>Horloge</code> (date du jour), <code>StockageFichiers</code> (PDF, RIB).</p>
+
+<!-- ============ EXEMPLE ============ -->
+<h2 id="exemple">Exemple complet : enregistrer un paiement</h2>
+<p>Voici ce que devient la route de 79 lignes. Le comportement est le même.</p>
+
+<h3>Le cas d'usage</h3>
+<div class="carte">
+<pre>// fonctionnalites/paiements/enregistrer-paiement.cas-usage.ts
+
+export async function enregistrerPaiement(saisie: SaisiePaiement, deps: DependancesPaiement) {
+  const { factures, paiements, relances, horloge } = deps;
+
+  if (saisie.payeLe > horloge.aujourdhui()) {
+    throw new ErreurValidation("La date du paiement ne peut pas être dans le futur.");
+  }
+
+  const facture = await factures.trouver(saisie.factureId);
+  if (!facture) throw new ErreurIntrouvable("Facture");
+  if (facture.brouillon) {
+    throw new ErreurValidation("Validez d'abord la facture avant d'enregistrer un paiement.");
+  }
+
+  const dejaRegles = await paiements.listerPourFacture(facture.id);
+  const reglement = calculerReglement(facture.montant_ttc, dejaRegles);
+  if (reglement.soldee) throw new ErreurValidation("Cette facture est déjà entièrement réglée.");
+  if (saisie.montant > reglement.reste) {
+    throw new ErreurValidation("Le montant dépasse le reste à payer.");
+  }
+
+  await paiements.ajouter(saisie);
+
+  const soldee = saisie.montant === reglement.reste;
+  if (soldee) await factures.marquerPayee(facture.id, horloge.maintenant());
+
+  await relances.annulerEnAttente(facture.id);
+  if (!soldee) await relances.preparerPourFacture(facture.id);
+
+  return { soldee, reste: reglement.reste - saisie.montant };
+}</pre>
+</div>
+
+<div class="exemple">
+  <div class="carte" style="margin:0">
+    <h4>Le dépôt : l'interface</h4>
+<pre>// paiements.depot.ts
+export interface DepotPaiements {
+  listerPourFacture(factureId: string):
+    Promise&lt;Paiement[]&gt;;
+  ajouter(saisie: SaisiePaiement):
+    Promise&lt;void&gt;;
+  supprimer(paiementId: string):
+    Promise&lt;boolean&gt;;
+}</pre>
+  </div>
+  <div class="carte" style="margin:0">
+    <h4>Le dépôt : la version Supabase</h4>
+<pre>// paiements.depot.supabase.ts
+export function creerDepotPaiements(supabase) {
+  return {
+    async listerPourFacture(factureId) {
+      const { data, error } = await supabase
+        .from("paiements").select("montant")
+        .eq("facture_id", factureId);
+      if (error) throw error;
+      return data ?? [];
+    },
+    // ajouter, supprimer…
+  };
+}</pre>
+  </div>
+</div>
+
+<h3>La route, devenue contrôleur</h3>
+<div class="carte">
+<pre>// app/api/factures/[id]/paiements/route.ts
+export async function POST(request: Request, { params }: ParametresRoute) {
+  const session = await ouvrirSession();
+  if (!session) return reponseNonConnecte("enregistrer un paiement");
+
+  try {
+    const saisie = lireSaisiePaiement(await lireCorps(request), (await params).id);
+    const resultat = await enregistrerPaiement(saisie, dependancesPaiement(session));
+    return Response.json({ message: messagePaiementEnregistre(resultat) }, { status: 201 });
+  } catch (erreur) {
+    return reponseErreurBase(erreur, "Erreur lors de l'enregistrement du paiement");
+  }
+}</pre>
+</div>
+
+<!-- ============ PLAN ============ -->
+<h2 id="plan">Le plan, étape par étape</h2>
+<p>Principe : une fonctionnalité à la fois, un cas d'usage à la fois. L'application reste utilisable après chaque étape.</p>
+<ol class="etapes">
+  <li><b>Préparer le terrain</b>
+    <p>Créer <code>src/fonctionnalites/</code> et <code>src/partage/</code>. Faire chercher les tests aussi dans <code>src/</code>. Vérifier l'état de départ : compilation, ESLint et les 120 tests passent.</p>
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque nul</span></div></li>
+  <li><b>Déplacer le code partagé</b>
+    <p>Supabase, messagerie, IA, validation et composants génériques vont dans <code>partage/</code>. Y ajouter les interfaces communes : <code>Messagerie</code>, <code>ModeleIA</code>, <code>Horloge</code>, <code>StockageFichiers</code>.</p>
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque faible</span></div></li>
+  <li><b>Fonctionnalité pilote : les paiements</b>
+    <p>Trois cas d'usage seulement, mais les règles les plus sensibles (argent). Créer le dossier, y déplacer les fichiers existants, écrire le dépôt, extraire <code>enregistrerPaiement</code>, puis écrire ses tests unitaires avec un dépôt en mémoire. Cette étape valide la méthode.</p>
+    <div class="pastilles"><span class="etat moyen">Effort moyen</span><span class="etat moyen">Risque moyen</span></div></li>
+  <li><b>Fonctionnalités simples</b>
+    <p>Dépenses, paramètres, clients, tableau de bord. Peu de règles : surtout des déplacements de fichiers et des dépôts courts.</p>
+    <div class="pastilles"><span class="etat moyen">Effort moyen</span><span class="etat bon">Risque faible</span></div></li>
+  <li><b>Le cœur : factures et devis</b>
+    <p>Les plus gros fichiers. Les cas d'usage qui envoient un e-mail reçoivent la <code>Messagerie</code> en paramètre.</p>
+    <div class="pastilles"><span class="etat mauvais">Effort élevé</span><span class="etat moyen">Risque moyen</span></div></li>
+  <li><b>Relances et réponses</b>
+    <p>Elles dépendent des factures et des paiements, donc elles passent après. Les traitements de <code>src/lib/taches/</code> deviennent des cas d'usage ; ce dossier disparaît.</p>
+    <div class="pastilles"><span class="etat mauvais">Effort élevé</span><span class="etat moyen">Risque moyen</span></div></li>
+  <li><b>Verrouiller</b>
+    <p>Supprimer <code>src/lib/</code>, <code>src/components/</code> et <code>tests/</code>, devenus vides. Ajouter deux règles ESLint : une route n'importe pas Supabase pour écrire des requêtes ; un cas d'usage n'importe ni Supabase ni la messagerie réelle.</p>
+    <div class="pastilles"><span class="etat bon">Effort faible</span><span class="etat bon">Risque nul</span></div></li>
+</ol>
+
+<h3>La méthode pour un cas d'usage</h3>
+<ol>
+  <li>Écrire l'interface du dépôt à partir des requêtes que la route fait déjà.</li>
+  <li>Déplacer ces requêtes, sans les changer, dans la version Supabase du dépôt.</li>
+  <li>Déplacer les règles métier dans le fichier de cas d'usage.</li>
+  <li>Réduire la route à : session, lecture, appel, réponse.</li>
+  <li>Écrire les tests du cas d'usage avec un dépôt en mémoire.</li>
+  <li>Vérifier (compilation, ESLint, tests, essai dans l'application), puis un commit.</li>
+</ol>
+
+<!-- ============ LISIBILITE ============ -->
+<h2 id="lisibilite">Analyse : impact sur la lisibilité</h2>
+<div class="carte defile">
+<table>
+<tr><th>Question du lecteur</th><th>Aujourd'hui</th><th>Après le plan</th></tr>
+<tr><td>Que fait l'application ?</td><td>il faut parcourir 33 fichiers tous nommés <code>route.ts</code></td><td>la liste des fichiers <code>.cas-usage.ts</code> est la liste des actions</td></tr>
+<tr><td>Où est la règle « un paiement ne dépasse pas le reste » ?</td><td>au milieu d'une route, entre deux requêtes</td><td>dans <code>enregistrer-paiement.cas-usage.ts</code></td></tr>
+<tr><td>Que faut-il ouvrir pour modifier les paiements ?</td><td>4 dossiers : <code>app/api</code>, <code>components</code>, <code>lib</code>, <code>tests</code></td><td>un dossier, plus la route</td></tr>
+<tr><td>Quelle est la longueur d'une action ?</td><td>79 à 164 lignes mêlant trois rôles</td><td>environ 30 lignes de règles, lisibles de haut en bas</td></tr>
+<tr><td>Où sont les requêtes à la base ?</td><td>partout : routes, pages, <code>lib</code>, tâches</td><td>uniquement dans les fichiers <code>.depot.supabase.ts</code></td></tr>
+<tr><td>De quoi dépend une action ?</td><td>il faut lire tout le code pour le savoir</td><td>c'est écrit dans son second paramètre</td></tr>
+</table>
+</div>
+
+<div class="grille">
+  <div class="carte">
+    <h3 class="apres">Ce qui s'améliore</h3>
+    <ul>
+      <li>Le cas d'usage se lit comme la règle de gestion : vérifier, enregistrer, solder, annuler les relances.</li>
+      <li>Les noms de fichiers portent le vocabulaire du métier.</li>
+      <li>Les requêtes en double se voient : elles deviennent une seule méthode de dépôt.</li>
+      <li>Les fonctions raccourcissent, ce qui répond au principal défaut relevé dans l'analyse clean code.</li>
+    </ul>
+  </div>
+  <div class="carte">
+    <h3 class="avant">Ce que ça coûte</h3>
+    <ul>
+      <li>Plus de fichiers : une action simple passe de 1 fichier à 3 ou 4.</li>
+      <li>Un niveau d'indirection : pour voir la requête SQL, il faut ouvrir le dépôt.</li>
+      <li>Pour une action sans règle (lister les dépenses), le cas d'usage ne fait que transmettre : c'est de la cérémonie.</li>
+      <li>Une fonctionnalité garde deux emplacements, car les routes et les pages ne peuvent pas quitter <code>app/</code>.</li>
+    </ul>
+  </div>
+</div>
+<div class="a-retenir">Choix proposé pour limiter la cérémonie : les pages qui ne font que lire et afficher peuvent appeler le dépôt directement. Le cas d'usage est obligatoire dès qu'il y a une règle métier ou une écriture.</div>
+
+<!-- ============ TESTS ============ -->
+<h2 id="tests">Analyse : avantages pour les tests unitaires</h2>
+<div class="carte defile">
+<table>
+<tr><th>Critère</th><th>Aujourd'hui</th><th>Après le plan</th></tr>
+<tr><td>Ce qu'il faut pour tester une règle</td><td>une requête HTTP, une session, une base Supabase</td><td>un appel de fonction et des dépôts en mémoire</td></tr>
+<tr><td>Vitesse</td><td>plusieurs secondes par test (réseau, base)</td><td>quelques millisecondes</td></tr>
+<tr><td>Date du jour</td><td><code>aujourdhuiParis()</code> appelé dans le code : résultat différent selon le jour</td><td><code>Horloge</code> factice : le test fixe la date</td></tr>
+<tr><td>E-mails</td><td>risque d'envoi réel (<code>EMAIL_ENVOI_REEL=oui</code>)</td><td><code>Messagerie</code> factice qui note les messages envoyés</td></tr>
+<tr><td>Ce que vérifie le test</td><td>—</td><td>le comportement : état final des dépôts et résultat renvoyé</td></tr>
+<tr><td>Code métier couvert</td><td>les calculs purs seulement (environ 13 % des lignes mesurées)</td><td>tous les cas d'usage, donc toutes les règles</td></tr>
+</table>
+</div>
+
+<h3>Ce que devient un test</h3>
+<div class="carte">
+<pre>// fonctionnalites/paiements/enregistrer-paiement.test.ts
+
+it("refuse un paiement supérieur au reste à payer", async () =&gt; {
+  const deps = dependancesEnMemoire({
+    factures: [{ id: "f1", montant_ttc: 100000, brouillon: false }],
+    paiements: [{ facture_id: "f1", montant: 60000 }],
+    aujourdhui: "2026-12-15",
+  });
+
+  const tentative = enregistrerPaiement(
+    { factureId: "f1", montant: 50000, payeLe: "2026-12-15", mode: "virement" },
+    deps
+  );
+
+  await expect(tentative).rejects.toThrow("dépasse le reste à payer");
+  expect(await deps.paiements.listerPourFacture("f1")).toHaveLength(1);
+});
+
+it("solde la facture et annule les relances en attente", async () =&gt; {
+  // même préparation, montant : 40000
+  // vérifie : facture marquée payée, relances annulées, aucune nouvelle relance
+});</pre>
+</div>
+
+<div class="grille">
+  <div class="carte">
+    <h3>Pourquoi c'est mieux qu'un mock</h3>
+    <p>Sans dépôt, il faudrait imiter chaque appel de Supabase (<code>from</code>, <code>select</code>, <code>eq</code>…). Le test vérifierait la forme du code et casserait à chaque changement de requête. Avec un dépôt en mémoire, le test vérifie le résultat.</p>
+  </div>
+  <div class="carte">
+    <h3>Un test par règle</h3>
+    <p>Chaque <code>throw</code> du cas d'usage devient un test nommé comme la règle. La liste des tests sert de documentation du métier.</p>
+  </div>
+  <div class="carte">
+    <h3>Les tests à côté du code</h3>
+    <p>Le test est dans le dossier de la fonctionnalité. On voit tout de suite quel cas d'usage n'a pas de test.</p>
+  </div>
+</div>
+
+<h3>Ce que les tests unitaires ne couvrent plus</h3>
+<ul>
+  <li><b>Les dépôts Supabase</b> : leurs requêtes et les règles de sécurité de la base demandent des tests d'intégration sur une vraie base.</li>
+  <li><b>Les routes</b> : devenues très courtes, un test par route suffit pour vérifier les codes de réponse (401, 400, 201).</li>
+  <li><b>Le risque du dépôt en mémoire</b> : il peut se comporter différemment de la vraie base. Les tests d'intégration des dépôts servent à s'en assurer.</li>
+</ul>
+<p>Ces deux étages sont décrits dans <code>STRATEGIE-TESTS.md</code>.</p>
+
+<!-- ============ LIMITES ============ -->
+<h2 id="limites">Limites de ce document</h2>
+<ul>
+  <li>C'est un plan : rien n'est codé. Le code de la cible (cas d'usage, dépôt, route, test) est une proposition non exécutée.</li>
+  <li>L'exemple « avant » est le code réel de la route des paiements. Les autres routes n'ont pas toutes été relues en détail : le catalogue vient de leur nom et de leur emplacement.</li>
+  <li>Les gains de vitesse des tests sont un ordre de grandeur attendu, pas une mesure.</li>
+  <li>Le chiffre de 13 % de couverture est une mesure faite avec l'outil de couverture avant ce plan.</li>
+</ul>
+
+</main>
+</body>
+</html>

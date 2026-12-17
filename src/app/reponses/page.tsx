@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ActualisationTempsReel from "@/components/ActualisationTempsReel";
+import BoutonAction from "@/components/BoutonAction";
 import CorrectionCategorie from "@/components/CorrectionCategorie";
 import { LIBELLES_CATEGORIE, type Categorie } from "@/lib/classification";
 import { formaterDate } from "@/lib/facture";
@@ -52,6 +53,18 @@ export default async function ListeReponses() {
         catégorie si elle est fausse : la correction est enregistrée, mais elle n’annule pas
         l’action automatique déjà appliquée (utilisez les boutons de la facture).
       </p>
+      <p className="mt-2 max-w-3xl text-sm text-stone-500">
+        Votre boîte Gmail est relevée une fois par jour. Seules les réponses faites directement
+        à un e-mail de relance sont reconnues.
+      </p>
+      <div className="mt-4">
+        <BoutonAction
+          url="/api/reponses/relever"
+          libelle="Relever les réponses maintenant"
+          libelleEnCours="Lecture de la boîte…"
+          variante="secondaire"
+        />
+      </div>
 
       {error && <p className="mt-6 alerte alerte-erreur">Impossible de charger les réponses.</p>}
 

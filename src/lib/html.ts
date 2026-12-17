@@ -9,6 +9,19 @@ export function echapperHtml(texte: string): string {
     .replace(/'/g, "&#39;");
 }
 
+// Formule d'appel avec le nom du client : un message qui s'adresse à quelqu'un par son nom
+// est bien moins souvent classé en indésirable qu'un « Bonjour, » anonyme
+export function formuleAppel(client?: string | null): string {
+  const nom = client?.trim();
+  return nom ? `Bonjour ${nom},` : "Bonjour,";
+}
+
+// Objet de l'e-mail précédé du nom de l'entreprise, quand il est connu
+export function sujetAvecEntreprise(entreprise: string | null | undefined, sujet: string): string {
+  const nom = entreprise?.trim();
+  return nom ? `${nom} - ${sujet}` : sujet.charAt(0).toUpperCase() + sujet.slice(1);
+}
+
 export function paragraphesHtml(texte: string): string {
   return texte
     .split(/\n{2,}/)

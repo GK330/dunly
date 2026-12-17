@@ -11,7 +11,14 @@ export default async function NouvelleFacture() {
       <Link href="/factures" className="lien">
         ← Retour aux factures
       </Link>
-      <h1 className="titre-page mt-4">Saisir une facture</h1>
+      <h1 className="titre-page mt-4">Enregistrer une facture existante</h1>
+      <p className="mt-2 text-brun">
+        Pour une facture déjà faite ailleurs, sans PDF. Pour en fabriquer une nouvelle,{" "}
+        <Link href="/factures/creer" className="lien">
+          créez-la ici
+        </Link>
+        .
+      </p>
       <div className="mt-6">
         <FormulaireFacture clients={clients ?? []} />
       </div>

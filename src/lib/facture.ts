@@ -28,6 +28,8 @@ export type Client = {
   id: string;
   nom: string;
   email: string | null;
+  // Format international, sans espaces : +22890123456
+  telephone: string | null;
   created_at: string;
 };
 
@@ -35,7 +37,8 @@ export const LIMITES = {
   nomMax: 150,
   emailMax: 254,
   numeroMax: 50,
-  montantMax: 10_000_000,
+  // En francs CFA : un milliard
+  montantMax: 1_000_000_000,
 };
 
 export const LIBELLES_STATUT: Record<StatutAffiche, { libelle: string; classes: string }> = {
@@ -85,10 +88,13 @@ export function joursDeRetard(
   return joursEntre(facture.echeance!, aujourdhui);
 }
 
-const FORMAT_MONTANT = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+// Francs CFA : pas de centimes, milliers séparés par une espace (1 250 000 FCFA)
+export const DEVISE = "FCFA";
+
+const FORMAT_MONTANT = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
 export function formaterMontant(montant: number | null): string {
-  return montant === null ? "—" : FORMAT_MONTANT.format(montant);
+  return montant === null ? "—" : `${FORMAT_MONTANT.format(montant)} ${DEVISE}`;
 }
 
 export function formaterDate(date: string | null): string {

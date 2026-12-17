@@ -10,6 +10,8 @@ const TRANSITIONS: Partial<Record<StatutRelance, StatutRelance[]>> = {
   validee: ["brouillon"],
   brouillon: ["validee"],
   annulee: ["brouillon", "validee"],
+  // Envoyée par l'utilisateur lui-même, par WhatsApp
+  envoyee: ["brouillon", "validee"],
 };
 
 export async function POST(request: Request, { params }: Contexte) {
@@ -39,12 +41,12 @@ export async function POST(request: Request, { params }: Contexte) {
 
     let requete = supabase
       .from("relances")
-      .update({ statut })
+      .update(statut === "envoyee" ? { statut, envoyee_le: new Date().toISOString() } : { statut })
       .eq("id", id)
       .in("statut", depart);
 
-    // On ne valide pas une relance dont le texte n'est pas encore rédigé
-    if (statut === "validee") {
+    // On ne valide pas et on n'envoie pas une relance dont le texte n'est pas encore rédigé
+    if (statut === "validee" || statut === "envoyee") {
       requete = requete.not("contenu", "is", null);
     }
 

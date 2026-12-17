@@ -1,4 +1,5 @@
 {
   "buildCommand": "npm run lint && npm run typecheck && npm run test && npm run build",
-  "regions": ["cdg1"]
+  "regions": ["cdg1"],
+  "crons": [{ "path": "/api/jobs/relances-quotidiennes", "schedule": "0 7 * * *" }]
 }

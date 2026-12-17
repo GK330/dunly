@@ -1,7 +1,10 @@
-import Image from "next/image";
 import { redirect } from "next/navigation";
+import CadreAcces from "@/components/CadreAcces";
 import FormulaireConnexion from "@/components/FormulaireConnexion";
+import PanneauConnexion from "@/components/PanneauConnexion";
 import { creerClientServeur } from "@/lib/supabase/server";
+
+export const metadata = { title: "Connexion · Dunly" };
 
 export default async function Connexion({
   searchParams,
@@ -20,34 +23,17 @@ export default async function Connexion({
   const { erreur } = await searchParams;
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md">
-        <Image
-          src="/dunly-logo-favicons/dunly-logo.svg"
-          alt="Dunly"
-          width={1260}
-          height={345}
-          priority
-          unoptimized
-          className="h-11 w-auto"
-        />
+    <CadreAcces
+      panneau={<PanneauConnexion />}
+      question="Pas encore de compte ?"
+      lien={{ href: "/inscription", texte: "Créer un compte" }}
+    >
+      <h1 className="font-titre text-3xl leading-tight font-bold tracking-tight text-cacao">
+        Content de vous revoir.
+      </h1>
+      <p className="mt-2 text-brun">Retrouvez vos factures, vos paiements et vos relances.</p>
 
-        <h1 className="mt-8 font-titre text-4xl leading-tight font-bold tracking-tight text-balance text-cacao">
-          Vos factures payées, <span className="text-mandarine-fonce">sans courir après.</span>
-        </h1>
-        <p className="mt-3 text-brun">
-          Déposez vos factures : Dunly relance vos clients en retard et vous dit ce que vous
-          pouvez vous verser.
-        </p>
-
-        <div className="carte mt-8 p-6">
-          <p className="font-medium text-cacao">Connexion sans mot de passe</p>
-          <p className="mt-1 text-sm text-brun">
-            Saisissez votre adresse e-mail : vous recevrez un lien pour vous connecter.
-          </p>
-          <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
-        </div>
-      </div>
-    </main>
+      <FormulaireConnexion erreurLien={erreur === "lien-invalide"} />
+    </CadreAcces>
   );
 }

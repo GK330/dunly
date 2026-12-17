@@ -20,7 +20,7 @@ type Props = {
   contenu: string;
   niveau: NiveauRelance;
   valeurs: ValeursRelance;
-  lienPaiement: string | null;
+  reglement: { dejaRegle: string; resteAPayer: string } | null;
   signature: string;
   origine: string | null;
   actions: React.ReactNode;
@@ -62,7 +62,7 @@ export default function EditeurRelance({
   contenu,
   niveau,
   valeurs,
-  lienPaiement,
+  reglement,
   signature,
   origine,
   actions,
@@ -178,7 +178,7 @@ export default function EditeurRelance({
 
   const { erreurs, avertissements } = verifierSaisie(texte);
   const modifie = texte.trim() !== contenu.trim();
-  const apercu = composerEmailRelance({ niveau, corps: texte, valeurs, lienPaiement, signature });
+  const apercu = composerEmailRelance({ niveau, corps: texte, valeurs, reglement, signature });
 
   return (
     <div className="mt-6 grid gap-8 md:grid-cols-2">
@@ -236,7 +236,7 @@ export default function EditeurRelance({
           <p className="text-sm text-stone-500">
             Les pastilles orange affichent les vraies valeurs de la facture : on ne peut pas les
             modifier, seulement les supprimer ou en insérer. La formule d’appel, le récapitulatif,
-            le lien de paiement, les mentions légales et la signature sont ajoutés par Dunly.
+            les mentions légales et la signature sont ajoutés automatiquement.
           </p>
 
           {[...erreurs, ...avertissements].map((message) => (

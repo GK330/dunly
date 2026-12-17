@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import FileUpload, { type UploadHelpers } from "@/components/kokonutui/file-upload";
 import { creerClientNavigateur } from "@/lib/supabase/client";
 
@@ -30,8 +29,6 @@ async function deposerPdf(fichier: File): Promise<string> {
 }
 
 export default function ImportFacturePdf() {
-  const [restantes, setRestantes] = useState<number | null>(null);
-
   // Chaque PDF est déposé dans le dossier privé de l'utilisateur, puis confié à l'IA
   async function envoyer(fichier: File, { onProgress, signal }: UploadHelpers) {
     onProgress(10);
@@ -46,9 +43,6 @@ export default function ImportFacturePdf() {
       signal,
     });
     const donnees = await reponse.json().catch(() => ({}));
-
-    const entete = reponse.headers.get("X-RateLimit-Remaining");
-    if (entete !== null) setRestantes(Number(entete));
 
     if (!reponse.ok) {
       throw new Error(donnees.erreur ?? "La lecture n’a pas pu être lancée.");
@@ -68,10 +62,6 @@ export default function ImportFacturePdf() {
       <p className="mt-2 text-sm text-brun">
         L’IA lit chaque facture en arrière-plan : elle apparaît dans la liste ci-dessous dès
         qu’elle est lue, avec son client et son statut.
-        {restantes !== null &&
-          (restantes > 0
-            ? ` Encore ${restantes} lecture(s) possible(s) cette heure-ci.`
-            : " Quota de lectures atteint pour cette heure-ci.")}
       </p>
     </div>
   );

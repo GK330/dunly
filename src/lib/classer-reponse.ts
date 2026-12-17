@@ -6,7 +6,6 @@ import {
   type Classification,
 } from "@/lib/classification";
 import { appelerModele, estErreurDeFormat, lireJSON } from "@/lib/ia";
-import type { ContexteTrace } from "@/lib/langfuse";
 
 const CONSIGNE_SYSTEME = `Tu classes la réponse d'un client à une relance de facture impayée.
 
@@ -40,7 +39,6 @@ const NOMBRE_TENTATIVES = 2;
 export async function classerReponse(
   corps: string,
   aujourdhui: string,
-  trace?: ContexteTrace
 ): Promise<Classification> {
   // Délimiteurs imprévisibles : le client ne peut pas les deviner pour « fermer » la donnée
   const jeton = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -55,7 +53,7 @@ export async function classerReponse(
             content: `Date du jour : ${aujourdhui}\n\n${delimiterEmail(corps, jeton)}`,
           },
         ],
-        { schema: SCHEMA_CLASSIFICATION, trace, temperature: 0 }
+        { schema: SCHEMA_CLASSIFICATION, temperature: 0 }
       );
 
       // Validation côté serveur contre la liste fixe : une réponse invalide devient « autre »

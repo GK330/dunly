@@ -1,6 +1,7 @@
 import { LIMITES } from "@/lib/facture";
 import { reponseErreurBase, reponseIntrouvable, reponseNonConnecte } from "@/lib/reponses-api";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { telephoneFacultatif } from "@/lib/whatsapp";
 import { emailFacultatif, estUuid, lireCorps, texteObligatoire } from "@/lib/validation";
 
 type Contexte = { params: Promise<{ id: string }> };
@@ -25,13 +26,14 @@ export async function PATCH(request: Request, { params }: Contexte) {
     const corps = await lireCorps(request);
     const nom = texteObligatoire(corps.nom, "Le nom du client", LIMITES.nomMax);
     const email = emailFacultatif(corps.email);
+    const telephone = telephoneFacultatif(corps.telephone);
 
     // La Row Level Security garantit que seul un client de l'utilisateur peut être modifié
     const { data, error } = await supabase
       .from("clients")
-      .update({ nom, email })
+      .update({ nom, email, telephone })
       .eq("id", id)
-      .select("id, nom, email, created_at")
+      .select("id, nom, email, telephone, created_at")
       .maybeSingle();
 
     if (error) throw error;

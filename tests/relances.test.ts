@@ -16,7 +16,7 @@ import {
 const VALEURS: ValeursRelance = {
   client: "Boulangerie Martin",
   numero: "2026-042",
-  montant: "1 200,00 €",
+  montant: "1 200 000 FCFA",
   emise_le: "01/09/2026",
   echeance: "01/10/2026",
 };
@@ -45,8 +45,8 @@ describe("verifierCorps (anti-hallucination)", () => {
   });
 
   it.each([
-    ["un montant en chiffres", "Merci de régler les 1 200 € de la facture {{numero}} rapidement, nous comptons sur vous pour ce paiement."],
-    ["une monnaie", "Merci de régler la somme due en euros pour la facture {{numero}}, nous comptons sur vous pour ce paiement."],
+    ["un montant en chiffres", "Merci de régler les 1 200 FCFA de la facture {{numero}} rapidement, nous comptons sur vous pour ce paiement."],
+    ["une monnaie", "Merci de régler la somme due en francs pour la facture {{numero}}, nous comptons sur vous pour ce paiement."],
     ["une date", "Merci de régler la facture {{numero}} avant le quinze mars, nous comptons sur vous pour ce paiement attendu."],
     ["un mois", "Merci de régler la facture {{numero}} avant la fin de novembre, nous comptons sur vous pour ce paiement."],
     ["un jour de la semaine", "Merci de régler la facture {{numero}} d’ici vendredi, nous comptons sur vous pour ce paiement attendu."],
@@ -77,29 +77,25 @@ describe("composerEmailRelance", () => {
         niveau,
         corps: CORPS_VALIDE,
         valeurs: VALEURS,
-        lienPaiement: "https://dunly.test/payer/abc",
         signature: "Léa Martin",
       });
 
-      expect(email.texte).toContain("facture 2026-042 d’un montant de 1 200,00 €");
+      expect(email.texte).toContain("facture 2026-042 d’un montant de 1 200 000 FCFA");
       expect(email.texte).toContain(PHRASE_DEJA_REGLE);
-      expect(email.texte).toContain("https://dunly.test/payer/abc");
       expect(email.texte).not.toContain("{{");
       expect(email.texte.includes(MENTION_PENALITES)).toBe(niveau === 3);
     }
   });
 
-  it("rappelle les pénalités et l'indemnité de 40 € au niveau 3", () => {
+  it("rappelle les pénalités de retard au niveau 3", () => {
     const email = composerEmailRelance({
       niveau: 3,
       corps: MODELES_RELANCE[3],
       valeurs: VALEURS,
-      lienPaiement: null,
       signature: "",
     });
 
-    expect(email.texte).toContain("indemnité forfaitaire pour frais de recouvrement de 40 €");
-    expect(email.texte).not.toContain("Régler par carte");
+    expect(email.texte).toContain("pénalités de retard");
   });
 
   it("échappe les valeurs dans la version HTML", () => {
@@ -107,7 +103,6 @@ describe("composerEmailRelance", () => {
       niveau: 1,
       corps: CORPS_VALIDE,
       valeurs: { ...VALEURS, numero: "<script>alert(1)</script>" },
-      lienPaiement: null,
       signature: "Léa",
     });
 
@@ -175,7 +170,7 @@ describe("verifierSaisie (texte modifié par l'utilisateur)", () => {
   });
 
   it("signale un montant tapé à la main, sans le refuser", () => {
-    const verification = verifierSaisie("Merci de régler les 1 400 € restants au plus vite.");
+    const verification = verifierSaisie("Merci de régler les 1 400 000 FCFA restants au plus vite.");
     expect(verification.erreurs).toEqual([]);
     expect(verification.avertissements).toHaveLength(1);
   });

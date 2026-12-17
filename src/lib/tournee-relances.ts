@@ -1,28 +1,26 @@
 import "server-only";
 import { after } from "next/server";
 import { ajouterJours, aujourdhuiParis, joursEntre } from "@/lib/facture";
-import { publierTache } from "@/lib/qstash";
 import { niveauAPreparer, SEUILS_RELANCE } from "@/lib/relances";
 import { creerClientAdmin, type ClientAdmin } from "@/lib/supabase/admin";
+import { envoyerRelance } from "@/lib/taches/envoyer-relance";
+import { genererRelance } from "@/lib/taches/generer-relance";
+import { traiterReponse } from "@/lib/taches/traiter-reponse";
 
 // Préparation des relances, de deux façons :
-// - la tournée quotidienne (planification QStash) prépare les relances de demain,
+// - la tournée quotidienne (tâche planifiée Vercel) prépare les relances de demain,
 //   pour prévenir l'utilisateur la veille de l'envoi ;
 // - dès qu'une facture en retard est validée, sa relance est préparée tout de suite,
 //   pour aujourd'hui : l'utilisateur la relit et peut l'envoyer d'un clic.
-// La tournée publie aussi l'envoi des relances prévues aujourd'hui (ou avant) et autorisées.
-
-export const ID_PLANIFICATION = "dunly-relances-quotidiennes";
-export const ROUTE_TOURNEE = "/api/jobs/relances-quotidiennes";
-// Tous les jours à 7 h UTC, soit 8 h ou 9 h à Paris
-export const CRON_TOURNEE = "0 7 * * *";
+// La tournée envoie aussi les relances prévues aujourd'hui (ou avant) et autorisées,
+// et reprend ce qu'un traitement précédent aurait laissé en plan.
 
 type FactureARelancer = {
   id: string;
   user_id: string;
   echeance: string;
   relances_en_pause_jusqu_au: string | null;
-  clients: { email: string | null } | null;
+  clients: { email: string | null; telephone: string | null } | null;
 };
 
 type RelanceExistante = {
@@ -43,7 +41,7 @@ export async function preparerRelances(
 
   let requete = supabase
     .from("factures")
-    .select("id, user_id, echeance, relances_en_pause_jusqu_au, clients(email)")
+    .select("id, user_id, echeance, relances_en_pause_jusqu_au, clients(email, telephone)")
     .eq("statut", "en_attente")
     .eq("brouillon", false)
     .eq("relances_arretees", false)
@@ -73,8 +71,8 @@ export async function preparerRelances(
     // En pause jusqu'au (inclus) : la relance attendra
     if (facture.relances_en_pause_jusqu_au && facture.relances_en_pause_jusqu_au >= jourEnvoi) continue;
 
-    // Sans adresse e-mail, impossible de relancer ce client
-    if (!facture.clients?.email) continue;
+    // Ni e-mail ni téléphone : impossible de relancer ce client
+    if (!facture.clients?.email && !facture.clients?.telephone) continue;
 
     const relancesFacture = ((existantes ?? []) as RelanceExistante[]).filter(
       (r) => r.facture_id === facture.id
@@ -118,11 +116,8 @@ export async function preparerRelances(
       continue;
     }
 
-    await publierTache(
-      "/api/jobs/generer-relance",
-      { relanceId: relance.id },
-      { deduplicationId: `generer-${relance.id}` }
-    );
+    // Rédaction tout de suite ; en cas d'échec, la tournée suivante la reprendra
+    await genererRelance(relance.id);
     creees++;
   }
 
@@ -142,7 +137,37 @@ export function preparerRelanceImmediate(factureId: string) {
   });
 }
 
-export async function publierEnvois(supabase: ClientAdmin, aujourdhui: string) {
+// Relances restées sans texte (rédaction interrompue) : elles sont rédigées de nouveau
+export async function redigerRelancesEnAttente(supabase: ClientAdmin) {
+  const { data, error } = await supabase
+    .from("relances")
+    .select("id")
+    .eq("statut", "brouillon")
+    .is("contenu", null);
+
+  if (error) throw error;
+
+  for (const relance of data ?? []) {
+    await genererRelance(relance.id);
+  }
+
+  return { redigees: (data ?? []).length };
+}
+
+// Réponses de clients restées sans catégorie (classement interrompu)
+export async function classerReponsesEnAttente(supabase: ClientAdmin) {
+  const { data, error } = await supabase.from("reponses_clients").select("id").is("categorie", null);
+
+  if (error) throw error;
+
+  for (const reponse of data ?? []) {
+    await traiterReponse(reponse.id);
+  }
+
+  return { classees: (data ?? []).length };
+}
+
+export async function envoyerRelancesDues(supabase: ClientAdmin, aujourdhui: string) {
   const { data, error } = await supabase
     .from("relances")
     .select("id, user_id, statut")
@@ -168,17 +193,12 @@ export async function publierEnvois(supabase: ClientAdmin, aujourdhui: string) {
     }
   }
 
-  let publiees = 0;
+  let envoyees = 0;
   for (const relance of relances) {
     if (relance.statut === "brouillon" && !sansValidation.has(relance.user_id)) continue;
 
-    await publierTache(
-      "/api/jobs/envoyer-relance",
-      { relanceId: relance.id },
-      { deduplicationId: `envoyer-${relance.id}-${aujourdhui}` }
-    );
-    publiees++;
+    if ((await envoyerRelance(relance.id)) === "envoyée") envoyees++;
   }
 
-  return { publiees };
+  return { envoyees };
 }

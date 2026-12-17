@@ -125,7 +125,7 @@ export default function FormulaireFacture({ clients, facture }: Props) {
         </div>
         <div>
           <label htmlFor="montant" className="block font-medium">
-            Montant TTC (€)
+            Montant TTC (FCFA)
           </label>
           <input
             id="montant"

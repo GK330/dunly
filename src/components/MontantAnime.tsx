@@ -4,7 +4,7 @@ import { useReducedMotion } from "motion/react";
 import CountUp from "@/components/reactbits/CountUp";
 import { formaterMontant } from "@/lib/facture";
 
-// Montant en euros qui défile comme un compteur de caisse au chargement
+// Montant en francs CFA qui défile comme un compteur de caisse au chargement
 export default function MontantAnime({
   montant,
   className = "",
@@ -22,10 +22,10 @@ export default function MontantAnime({
     <span className={className} aria-label={formaterMontant(montant)}>
       <CountUp
         to={montant}
-        decimals={2}
+        decimals={0}
         separator={" "}
         decimalSeparator=","
-        suffix={" €"}
+        suffix={" FCFA"}
         mode="roll"
         trigger="load"
         duration={1.4}

@@ -1,13 +1,21 @@
 import "server-only";
-import { Resend } from "resend";
+import { aDesTesteurs, estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
+import { CID_LOGO, habillerEmail, type Entreprise } from "@/lib/habillage-email";
 import { echapperHtml } from "@/lib/html";
+import { lireLogo } from "@/lib/logo-serveur";
+import { adresseExpediteur, envoyerMessage, ErreurMessagerie, type PieceJointe } from "@/lib/messagerie";
+import { creerClientAdmin } from "@/lib/supabase/admin";
 
 export type Email = {
+  // Identifiant du compte pour lequel le message part : un compte de test ne peut rien envoyer
+  compte: string;
   destinataire: string;
   sujet: string;
   html: string;
-  texte: string;
   repondreA?: string;
+  piecesJointes?: PieceJointe[];
+  // E-mail destiné à un client : mis en page, avec le logo et les coordonnées en pied de page
+  entreprise?: Entreprise;
 };
 
 export type Redirection = {
@@ -16,12 +24,14 @@ export type Redirection = {
   bloque: boolean;
 };
 
-// Garde-fou : hors production, aucun e-mail ne doit atteindre une vraie adresse,
-// qu'il s'agisse d'un client relancé ou de l'utilisateur. Tous les envois sont
-// alors redirigés vers EMAIL_REDIRECTION, et bloqués si elle n'est pas définie.
-// En production, la même variable, si elle est définie, active un mode démonstration.
+// Garde-fou : hors production, aucun e-mail ne doit atteindre une vraie adresse
+// par accident. Tous les envois sont alors redirigés vers EMAIL_REDIRECTION, et
+// bloqués si elle n'est pas définie. Pour envoyer réellement depuis sa machine,
+// il faut le demander explicitement avec EMAIL_ENVOI_REEL=oui.
+// Dans tous les cas, EMAIL_REDIRECTION, si elle est définie, active le mode d'essai.
 export function lireRedirection(): Redirection {
-  const production = process.env.VERCEL_ENV === "production";
+  const production =
+    process.env.VERCEL_ENV === "production" || process.env.EMAIL_ENVOI_REEL?.trim() === "oui";
   const adresse = process.env.EMAIL_REDIRECTION?.trim() || null;
 
   return {
@@ -31,13 +41,20 @@ export function lireRedirection(): Redirection {
   };
 }
 
-export async function envoyerEmail(email: Email): Promise<string | undefined> {
-  const cle = process.env.RESEND_API_KEY;
-  if (!cle) {
-    throw new Error("La variable RESEND_API_KEY n'est pas définie.");
-  }
+// La boîte de l'entreprise ne sert pas aux comptes de test : ni envoi à un client, ni notification
+async function refuserCompteDeTest(compte: string): Promise<void> {
+  if (!aDesTesteurs()) return;
 
-  const expediteur = process.env.EMAIL_EXPEDITEUR || "Dunly <onboarding@resend.dev>";
+  const { data, error } = await creerClientAdmin().auth.admin.getUserById(compte);
+  if (error || !data.user) throw new Error("Compte expéditeur introuvable : envoi bloqué.");
+
+  if (estTesteur(data.user.email)) throw new ErreurMessagerie(MESSAGE_ENVOI_TESTEUR);
+}
+
+// Tous les e-mails partent de la boîte Gmail de l'entreprise
+export async function envoyerEmail(email: Email): Promise<void> {
+  await refuserCompteDeTest(email.compte);
+
   const redirection = lireRedirection();
 
   if (redirection.bloque) {
@@ -46,29 +63,30 @@ export async function envoyerEmail(email: Email): Promise<string | undefined> {
     );
   }
 
-  const destinataire = redirection.adresse ?? email.destinataire;
-  const sujet = redirection.active
-    ? `[Test → ${email.destinataire}] ${email.sujet}`
-    : email.sujet;
   const avertissement = redirection.active
     ? `<p style="padding:8px;background:#fef3c7;color:#92400e">Garde-fou : cet e-mail était destiné à ${echapperHtml(email.destinataire)}.</p>`
     : "";
 
-  const resend = new Resend(cle);
-  const { data, error } = await resend.emails.send({
-    from: expediteur,
-    to: [destinataire],
-    subject: sujet,
-    html: `${avertissement}${email.html}`,
-    text: redirection.active
-      ? `[Garde-fou : destiné à ${email.destinataire}]\n\n${email.texte}`
-      : email.texte,
-    replyTo: email.repondreA,
+  // Logo du compte expéditeur, glissé dans le message lui-même
+  const logo = email.entreprise ? await lireLogo(creerClientAdmin(), email.compte) : null;
+
+  await envoyerMessage({
+    destinataire: redirection.adresse ?? email.destinataire,
+    sujet: redirection.active ? `[Test → ${email.destinataire}] ${email.sujet}` : email.sujet,
+    html: `${avertissement}${
+      email.entreprise ? habillerEmail(email.html, email.entreprise, adresseExpediteur()) : email.html
+    }`,
+    repondreA: email.repondreA,
+    piecesJointes: logo
+      ? [
+          ...(email.piecesJointes ?? []),
+          {
+            nom: logo.type === "image/png" ? "logo.png" : "logo.jpg",
+            type: logo.type,
+            contenu: logo.contenu,
+            cid: CID_LOGO,
+          },
+        ]
+      : email.piecesJointes,
   });
-
-  if (error) {
-    throw new Error(`Envoi refusé par Resend : ${error.message}`);
-  }
-
-  return data?.id;
 }
