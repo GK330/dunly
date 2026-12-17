@@ -46,3 +46,8 @@ next-env.d.ts
 
 # infisical
 .env.local.sauvegarde
+
+# documentation (VitePress)
+/docs/node_modules
+/docs/.vitepress/cache
+/docs/.vitepress/dist
