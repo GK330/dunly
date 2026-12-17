@@ -2,9 +2,11 @@ import { redirect } from "next/navigation";
 import CompteParametres from "@/components/CompteParametres";
 import FormulaireParametres from "@/components/FormulaireParametres";
 import RibParametres from "@/components/RibParametres";
+import TelegramParametres from "@/components/TelegramParametres";
 import { adresseExpediteur } from "@/lib/messagerie";
 import { lireParametres } from "@/lib/parametres";
 import { creerClientServeur } from "@/lib/supabase/server";
+import { jetonTelegram, lireLiaison } from "@/lib/telegram";
 
 export default async function PageParametres() {
   const supabase = await creerClientServeur();
@@ -41,6 +43,13 @@ export default async function PageParametres() {
 
       <div className="mt-6">
         <FormulaireParametres parametres={parametres} />
+      </div>
+
+      <div className="mt-6">
+        <TelegramParametres
+          relie={lireLiaison(user.app_metadata) !== null}
+          disponible={jetonTelegram() !== null}
+        />
       </div>
 
       <div className="mt-6">

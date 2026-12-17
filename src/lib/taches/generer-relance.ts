@@ -10,6 +10,7 @@ import { notifierUtilisateur } from "@/lib/notifications";
 import { redigerRelance } from "@/lib/rediger-relance";
 import { LIBELLES_NIVEAU, type StatistiquesClient } from "@/lib/relances";
 import { creerClientAdmin, type ClientAdmin } from "@/lib/supabase/admin";
+import { PREFIXE_VALIDER } from "@/lib/telegram";
 import { envoyerRelance } from "@/lib/taches/envoyer-relance";
 
 const STATISTIQUES_VIDES: StatistiquesClient = {
@@ -54,6 +55,16 @@ async function notifierVeille(supabase: ClientAdmin, contexte: ContexteRelance) 
         "Déjà payée ? Marquez la facture comme payée : la relance sera annulée.",
         `Aperçu du message :\n\nObjet : ${apercu.sujet}\n\n${apercu.texte}`,
       ].join("\n\n"),
+      // Sur Telegram, la relance se valide d'un bouton, sans ouvrir l'application
+      actions:
+        parametres.validation_relances && relance.statut === "brouillon"
+          ? [
+              {
+                libelle: immediate ? "✅ Valider et envoyer" : "✅ Valider",
+                donnees: `${PREFIXE_VALIDER}${relance.id}`,
+              },
+            ]
+          : [],
       liens: [
         { libelle: "Marquer payée", url: `${appUrl}/factures/${facture.id}` },
         { libelle: "Voir / modifier la relance", url: `${appUrl}/relances/${relance.id}` },
