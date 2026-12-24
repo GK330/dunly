@@ -10,7 +10,7 @@ L'utilisateur est prévenu sur deux canaux : par **e-mail** (équipe uniquement)
 
 Règles :
 
-1. Le **point du matin** n'est envoyé que s'il y a quelque chose à signaler, une seule fois par jour.
+1. Le **point du matin** n'est envoyé que s'il y a quelque chose à signaler, une seule fois par jour, et **seulement s'il a changé** depuis le dernier point envoyé : un point identique à celui de la veille n'est pas renvoyé.
 2. La commande `/resume` envoyée au bot donne le point à tout moment.
 3. Un échec d'envoi Telegram n'empêche jamais l'e-mail, et inversement.
 4. Un compte de test ne reçoit pas d'e-mail : Telegram est son seul canal.

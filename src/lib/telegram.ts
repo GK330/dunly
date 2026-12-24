@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { echapperHtml } from "@/lib/html";
 import { formaterMontant } from "@/lib/facture";
 
@@ -70,14 +70,28 @@ export function lireCodeLiaison(code: string, jeton: string, maintenant = new Da
 
 // --- Liaison d'un compte : rangée dans les métadonnées du compte, réservées au serveur ---
 
-export type LiaisonTelegram = { chat_id: string; resume_le?: string };
+// resume_le : jour du dernier passage de la tournée ; resume_empreinte : empreinte du dernier point envoyé
+export type LiaisonTelegram = { chat_id: string; resume_le?: string; resume_empreinte?: string };
 
 export function lireLiaison(appMetadata: Record<string, unknown> | undefined): LiaisonTelegram | null {
   const liaison = appMetadata?.telegram as Partial<LiaisonTelegram> | null | undefined;
 
   if (!liaison || typeof liaison.chat_id !== "string" || liaison.chat_id === "") return null;
 
-  return { chat_id: liaison.chat_id, resume_le: liaison.resume_le };
+  return {
+    chat_id: liaison.chat_id,
+    resume_le: liaison.resume_le,
+    ...(typeof liaison.resume_empreinte === "string" ? { resume_empreinte: liaison.resume_empreinte } : {}),
+  };
+}
+
+// Le point du matin n'est renvoyé que s'il diffère du dernier envoyé : on compare leurs empreintes
+export function empreinteResume(resume: string): string {
+  return createHash("sha256").update(resume).digest("hex").slice(0, 16);
+}
+
+export function resumeANouveau(resume: string | null, liaison: LiaisonTelegram): boolean {
+  return resume !== null && empreinteResume(resume) !== liaison.resume_empreinte;
 }
 
 // --- Mise en forme des messages ---
