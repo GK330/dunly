@@ -1,6 +1,6 @@
 # ADR-0016 : Relève des réponses toutes les 10 minutes par GitHub Actions
 
-- **Statut** : Proposé
+- **Statut** : Accepté
 - **Date** : 2026-12-17
 
 ## Contexte
@@ -10,8 +10,8 @@ La boîte Gmail n'est relevée qu'une fois par jour, par la tournée de 7 h : l'
 ## Décision
 
 1. Une route dédiée, `/api/jobs/releve-reponses`, protégée par `CRON_SECRET`, relève la boîte et classe les réponses.
-2. Un workflow GitHub Actions l'appelle **toutes les 10 minutes** (gratuit pour un dépôt public). Le secret est stocké dans les secrets du dépôt.
-3. Tout e-mail venant de l'adresse d'un client connu est relevé, et rattaché à la facture citée dans le sujet, sinon à sa dernière facture non payée.
+2. Un workflow GitHub Actions l'appelle **toutes les 10 minutes** (gratuit pour un dépôt public). Le secret est stocké dans les secrets du dépôt, l'adresse du site dans une variable du dépôt (`APP_URL`).
+3. Tout e-mail venant de l'adresse d'un client connu est relevé, et rattaché à la facture citée dans le sujet, sinon à sa dernière facture non payée, sinon à sa dernière facture. Un e-mail d'une adresse inconnue est ignoré.
 4. Chaque réponse déclenche une notification, y compris une promesse de paiement.
 
 ## Conséquences

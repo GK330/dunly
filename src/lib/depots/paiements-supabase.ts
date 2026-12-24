@@ -8,7 +8,7 @@ export function creerDepotPaiements(supabase: ClientServeur): DepotPaiements {
     async trouverFacture(factureId) {
       const { data } = await supabase
         .from("factures")
-        .select("id, montant_ttc, statut, brouillon")
+        .select("id, montant_ttc, statut, brouillon, echeance, echeancier")
         .eq("id", factureId)
         .maybeSingle();
 
@@ -64,6 +64,15 @@ export function creerDepotPaiements(supabase: ClientServeur): DepotPaiements {
         .update({ statut: "en_attente", payee_le: null })
         .eq("id", factureId)
         .eq("statut", "payee");
+
+      if (error) throw error;
+    },
+
+    async changerEcheance(factureId, echeance) {
+      const { error } = await supabase
+        .from("factures")
+        .update({ echeance, rappel_echeance_envoye_le: null })
+        .eq("id", factureId);
 
       if (error) throw error;
     },

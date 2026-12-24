@@ -1,4 +1,6 @@
+import { dateEcheanceCourante } from "@/lib/echeancier";
 import { COLONNES_FACTURE } from "@/lib/facture";
+import { calculerReglement } from "@/lib/paiements";
 import { reponseErreurBase, reponseIntrouvable, reponseNonConnecte } from "@/lib/reponses-api";
 import { lireSaisieFacture } from "@/lib/saisie-facture";
 import { creerClientServeur } from "@/lib/supabase/server";
@@ -27,7 +29,7 @@ export async function PATCH(request: Request, { params }: Contexte) {
   try {
     const { data: facture } = await supabase
       .from("factures")
-      .select("id, etat_analyse")
+      .select("id, etat_analyse, echeance")
       .eq("id", id)
       .maybeSingle();
 
@@ -40,6 +42,18 @@ export async function PATCH(request: Request, { params }: Contexte) {
     const corps = await lireCorps(request);
     const saisie = await lireSaisieFacture(supabase, corps);
 
+    // Paiement en plusieurs fois : l'échéance en cours dépend de ce qui est déjà réglé
+    if (saisie.echeancier) {
+      const { data: paiements, error: erreurPaiements } = await supabase
+        .from("paiements")
+        .select("montant")
+        .eq("facture_id", id);
+      if (erreurPaiements) throw erreurPaiements;
+
+      const { regle } = calculerReglement(saisie.montant_ttc, paiements ?? []);
+      saisie.echeance = dateEcheanceCourante(saisie.echeancier, regle);
+    }
+
     // Une facture complète et vérifiée par l'utilisateur n'est plus un brouillon
     const { data, error } = await supabase
       .from("factures")
@@ -49,6 +63,17 @@ export async function PATCH(request: Request, { params }: Contexte) {
       .single();
 
     if (error) throw error;
+
+    // Nouvelle échéance (paiement en plusieurs fois, report) : le rappel envoyé pour l'ancienne
+    // ne compte plus, la tournée enverra celui de la veille de la nouvelle date.
+    // Requête à part : sans le script 0007, la colonne n'existe pas et la modification doit passer quand même.
+    if (saisie.echeance !== facture.echeance) {
+      const { error: erreurRappel } = await supabase
+        .from("factures")
+        .update({ rappel_echeance_envoye_le: null })
+        .eq("id", id);
+      if (erreurRappel) console.error("Rappel d'échéance non réarmé :", erreurRappel);
+    }
 
     // Facture validée et déjà en retard : sa relance est préparée tout de suite
     preparerRelanceImmediate(id);

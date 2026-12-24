@@ -4,8 +4,10 @@ import {
   composerMessage,
   composerResume,
   creerCodeLiaison,
+  empreinteResume,
   lireCodeLiaison,
   lireLiaison,
+  resumeANouveau,
   retirerActions,
   secretsIdentiques,
   secretWebhook,
@@ -58,6 +60,11 @@ describe("liaison d'un compte", () => {
     expect(lireLiaison({ telegram: null })).toBeNull();
     expect(lireLiaison({ invite: true })).toBeNull();
     expect(lireLiaison(undefined)).toBeNull();
+    expect(lireLiaison({ telegram: { chat_id: "42", resume_le: "2026-01-10", resume_empreinte: "abc" } })).toEqual({
+      chat_id: "42",
+      resume_le: "2026-01-10",
+      resume_empreinte: "abc",
+    });
   });
 });
 
@@ -120,5 +127,24 @@ describe("résumé du matin", () => {
     expect(resume).toContain("1 relance à valider");
     expect(resume).toContain("1 échéance dans les 7 jours");
     expect(resume).toContain("Encaissé ce mois-ci");
+  });
+
+  it("ne renvoie pas un point identique au dernier envoyé", () => {
+    const resume = composerResume({ ...vide, nombreEnRetard: 1, enRetard: 56250 })!;
+    const liaison = { chat_id: "42", resume_empreinte: empreinteResume(resume) };
+
+    expect(resumeANouveau(resume, liaison)).toBe(false);
+    expect(resumeANouveau(resume, { chat_id: "42" })).toBe(true);
+  });
+
+  it("renvoie le point dès qu'un chiffre change", () => {
+    const hier = composerResume({ ...vide, nombreEnRetard: 1, enRetard: 56250 })!;
+    const aujourdhui = composerResume({ ...vide, nombreEnRetard: 1, enRetard: 28250 })!;
+
+    expect(resumeANouveau(aujourdhui, { chat_id: "42", resume_empreinte: empreinteResume(hier) })).toBe(true);
+  });
+
+  it("n'envoie rien quand il n'y a rien à signaler, quelle que soit l'empreinte", () => {
+    expect(resumeANouveau(null, { chat_id: "42" })).toBe(false);
   });
 });

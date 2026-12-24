@@ -3,7 +3,7 @@
 ## Paiements
 
 - Un paiement est **toujours saisi par l'utilisateur** : il n'y a pas de paiement en ligne ([ADR-0010](../adr/0010-usage-interne-fcfa.md)).
-- Une facture peut être réglée **en plusieurs fois** (acomptes). Elle est soldée quand la somme des paiements atteint son montant.
+- Une facture peut être réglée **en plusieurs fois** (acomptes), avec ou sans échéancier convenu à l'avance ([Factures et devis](./factures-et-devis.md#paiement-en-plusieurs-fois)). Elle est soldée quand la somme des paiements atteint son montant.
 - Modes de paiement : Virement bancaire, Espèces, Mobile money, Chèque, Carte bancaire, Autre.
 - Pour chaque paiement, un **reçu** PDF numéroté peut être envoyé au client, après aperçu.
 
@@ -27,7 +27,7 @@ Une dépense payée en euros est convertie en francs CFA à la parité fixe : **
 
 ## Indicateurs
 
-- **En attente** et **en retard** : ce qui reste dû sur chaque facture non soldée, selon son échéance.
+- **En attente** et **en retard** : ce qui reste dû sur chaque facture non soldée, selon son échéance. Pour une facture payée en plusieurs fois, seule la part des échéances passées compte en retard ; le reste compte en attente.
 - Historique mensuel, bilan de l'année, répartition des dépenses par catégorie.
 
 ## Export comptable

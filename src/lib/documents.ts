@@ -1,6 +1,7 @@
 import "server-only";
 import { lireLogo } from "@/lib/logo-serveur";
 import { genererPdfDocument } from "@/lib/document-pdf";
+import { lireEcheancierSaisi, type Tranche } from "@/lib/echeancier";
 import { COLONNES_FACTURE, formaterDate, LIMITES, type Facture } from "@/lib/facture";
 import {
   lireLignes,
@@ -27,6 +28,8 @@ export type SaisieDocument = {
   emisLe: string;
   // Échéance d'une facture, ou fin de validité d'un devis
   limite: string;
+  // Facture payée en plusieurs fois (null : en une fois, et toujours pour un devis)
+  echeancier: Tranche[] | null;
   lignes: Ligne[];
   total: number;
 };
@@ -53,12 +56,15 @@ export async function lireSaisieDocument(
   }
 
   const emisLe = dateObligatoire(corps.emis_le, "La date d'émission");
-  const limite = dateObligatoire(corps.limite, LIBELLES_LIMITE[type]);
+  const lignes = lireLignes(corps.lignes);
+  const total = totalLignes(lignes);
+
+  // Paiement en plusieurs fois : l'échéance est la première de l'échéancier
+  const echeancier = type === "facture" ? lireEcheancierSaisi(corps.echeancier, total, emisLe) : null;
+  const limite = echeancier ? echeancier[0].date : dateObligatoire(corps.limite, LIBELLES_LIMITE[type]);
   if (limite < emisLe) {
     throw new ErreurValidation(`${LIBELLES_LIMITE[type]} ne peut pas précéder la date d'émission.`);
   }
-
-  const lignes = lireLignes(corps.lignes);
 
   // Le client doit appartenir à l'utilisateur : la session filtre la lecture
   const { data: client } = await supabase
@@ -77,8 +83,9 @@ export async function lireSaisieDocument(
     objet: objet || null,
     emisLe,
     limite,
+    echeancier,
     lignes,
-    total: totalLignes(lignes),
+    total,
   };
 }
 
@@ -126,6 +133,7 @@ export async function pdfDuDocument(
     objet: saisie.objet,
     dateEmission: formaterDate(saisie.emisLe),
     dateLimite: formaterDate(saisie.limite),
+    echeancier: saisie.echeancier?.map((tranche) => ({ ...tranche, date: formaterDate(tranche.date) })) ?? null,
     lignes: saisie.lignes,
     total: saisie.total,
     mentions: parametres.mentions_facture.trim(),
@@ -155,6 +163,7 @@ export async function creerFactureAvecPdf(
         montant_ttc: saisie.total,
         emise_le: saisie.emisLe,
         echeance: saisie.limite,
+        echeancier: saisie.echeancier,
       })
       .select(COLONNES_FACTURE)
       .single();

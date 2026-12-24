@@ -31,6 +31,8 @@ export type DonneesDocument = {
   dateEmission: string;
   // Échéance d'une facture, ou fin de validité d'un devis
   dateLimite: string;
+  // Facture payée en plusieurs fois : chaque échéance, date déjà formatée
+  echeancier?: { date: string; montant: number }[] | null;
   lignes: Ligne[];
   total: number;
   // Modalités de paiement et mentions, saisies dans les paramètres
@@ -103,7 +105,14 @@ export async function genererPdfDocument(donnees: DonneesDocument): Promise<Uint
   ecrireADroite(page, `Date : ${donnees.dateEmission}`, y, { police: normal, taille: 10 });
   y -= 17;
   ecrire(page, couperEnLignes(donnees.client.nom, gras, 13, 300)[0], MARGE, y, { police: gras, taille: 13 });
-  ecrireADroite(page, `${titres.limite} : ${donnees.dateLimite}`, y, { police: gras, taille: 10 });
+  ecrireADroite(
+    page,
+    donnees.echeancier
+      ? `Paiement en ${donnees.echeancier.length} fois`
+      : `${titres.limite} : ${donnees.dateLimite}`,
+    y,
+    { police: gras, taille: 10 }
+  );
   for (const contact of [donnees.client.email, donnees.client.telephone]) {
     if (!contact) continue;
     y -= 14;
@@ -161,7 +170,9 @@ export async function genererPdfDocument(donnees: DonneesDocument): Promise<Uint
 
   // Total, puis mentions : sur une nouvelle page s'il ne reste pas assez de place
   const mentions = couperEnLignes(donnees.mentions, normal, 9.5, LARGEUR - 2 * MARGE).slice(0, 14);
-  if (y - 70 - mentions.length * 13 < MARGE + 20) {
+  const echeances = donnees.echeancier ?? [];
+  const hauteurEcheancier = echeances.length > 0 ? 35 + echeances.length * 15 : 0;
+  if (y - 70 - hauteurEcheancier - mentions.length * 13 < MARGE + 20) {
     page = pdf.addPage([LARGEUR, HAUTEUR]);
     y = HAUTEUR - MARGE - 10;
   }
@@ -178,8 +189,21 @@ export async function genererPdfDocument(donnees: DonneesDocument): Promise<Uint
   ecrire(page, titres.total, LARGEUR - MARGE - largeurTotal + 12, y, { police: gras, taille: 11 });
   aDroiteDe(formaterMontant(donnees.total), LARGEUR - MARGE - 12, y - 1, gras, 14);
 
-  if (mentions.some(Boolean)) {
+  if (echeances.length > 0) {
     y -= 50;
+    ecrire(page, "ÉCHÉANCIER", MARGE, y, { police: gras, taille: 8.5, couleur: GRIS });
+    for (const [rang, echeance] of echeances.entries()) {
+      y -= 15;
+      ecrire(page, `${rang + 1}. À régler au plus tard le ${echeance.date}`, MARGE, y, {
+        police: normal,
+        taille: 10,
+      });
+      aDroiteDe(formaterMontant(echeance.montant), MARGE + 330, y, gras, 10);
+    }
+  }
+
+  if (mentions.some(Boolean)) {
+    y -= echeances.length > 0 ? 30 : 50;
     ecrire(page, "MODALITÉS ET MENTIONS", MARGE, y, { police: gras, taille: 8.5, couleur: GRIS });
     y -= 15;
     for (const ligne of mentions) {

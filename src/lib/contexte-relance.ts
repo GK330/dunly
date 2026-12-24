@@ -1,5 +1,6 @@
 import "server-only";
-import { formaterDate, formaterMontant } from "@/lib/facture";
+import { lireEcheancierStocke, montantExigible } from "@/lib/echeancier";
+import { aujourdhuiParis, formaterDate, formaterMontant } from "@/lib/facture";
 import { calculerReglement, type Reglement } from "@/lib/paiements";
 import { lireParametres, signatureRelances, type Parametres } from "@/lib/parametres";
 import {
@@ -19,7 +20,9 @@ export type FactureRelancee = {
   numero: string;
   montant_ttc: number;
   emise_le: string;
+  // Échéance en cours ; l'échéancier, s'il existe, détaille le paiement en plusieurs fois
   echeance: string;
+  echeancier?: unknown;
   statut: "en_attente" | "payee";
   brouillon: boolean;
   fichier_chemin: string | null;
@@ -48,7 +51,7 @@ export const COLONNES_RELANCE =
   "id, user_id, facture_id, niveau, statut, prevue_le, contenu, origine_contenu, message_generation, envoyee_le, veille_notifiee_le, joindre_facture, created_at";
 
 const COLONNES_FACTURE_RELANCEE =
-  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, statut, brouillon, fichier_chemin, relances_en_pause_jusqu_au, relances_arretees, clients(nom, email, telephone)";
+  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, echeancier, statut, brouillon, fichier_chemin, relances_en_pause_jusqu_au, relances_arretees, clients(nom, email, telephone)";
 
 export type ContexteRelance = {
   relance: Relance;
@@ -119,11 +122,26 @@ export function valeursDepuisBase(facture: FactureRelancee): ValeursRelance {
   };
 }
 
-// Lignes « Déjà réglé / Reste à payer » du récapitulatif, si un acompte a été versé
-export function reglementAffiche(reglement: Reglement) {
-  return reglement.regle > 0
-    ? { dejaRegle: formaterMontant(reglement.regle), resteAPayer: formaterMontant(reglement.reste) }
-    : null;
+// Paiement en plusieurs fois : ce qui est échu à ce jour (null : facture payée en une fois)
+export function montantEchu(
+  facture: Pick<FactureRelancee, "echeancier">,
+  reglement: Reglement,
+  aujourdhui = aujourdhuiParis()
+): number | null {
+  const tranches = lireEcheancierStocke(facture.echeancier);
+  return tranches ? montantExigible(tranches, reglement.regle, aujourdhui) : null;
+}
+
+// Lignes « Déjà réglé / Reste à payer » du récapitulatif, si un acompte a été versé,
+// et « Dont échu à ce jour » pour une facture payée en plusieurs fois
+export function reglementAffiche(reglement: Reglement, echu: number | null = null) {
+  if (reglement.regle <= 0 && echu === null) return null;
+
+  return {
+    dejaRegle: formaterMontant(reglement.regle),
+    resteAPayer: formaterMontant(reglement.reste),
+    ...(echu !== null ? { echu: formaterMontant(echu) } : {}),
+  };
 }
 
 export function composerRelance({ relance, facture, parametres, reglement }: ContexteRelance) {
@@ -131,7 +149,7 @@ export function composerRelance({ relance, facture, parametres, reglement }: Con
     niveau: relance.niveau,
     corps: relance.contenu ?? "",
     valeurs: valeursDepuisBase(facture),
-    reglement: reglementAffiche(reglement),
+    reglement: reglementAffiche(reglement, montantEchu(facture, reglement)),
     signature: signatureRelances(parametres),
   });
 }

@@ -246,8 +246,8 @@ export type DonneesEmailRelance = {
   niveau: NiveauRelance;
   corps: string;
   valeurs: ValeursRelance;
-  // Facture déjà réglée en partie : montants formatés, issus de la base
-  reglement?: { dejaRegle: string; resteAPayer: string } | null;
+  // Facture déjà réglée en partie, ou payée en plusieurs fois : montants formatés, issus de la base
+  reglement?: { dejaRegle: string; resteAPayer: string; echu?: string } | null;
   signature: string;
 };
 
@@ -265,7 +265,11 @@ export function composerEmailRelance(donnees: DonneesEmailRelance) {
     `Facture n° ${valeurs.numero}`,
     `Montant TTC : ${valeurs.montant}`,
     ...(reglement
-      ? [`Déjà réglé : ${reglement.dejaRegle}`, `Reste à payer : ${reglement.resteAPayer}`]
+      ? [
+          `Déjà réglé : ${reglement.dejaRegle}`,
+          `Reste à payer : ${reglement.resteAPayer}`,
+          ...(reglement.echu ? [`Dont échu à ce jour : ${reglement.echu}`] : []),
+        ]
       : []),
     `Émise le ${valeurs.emise_le} · Échéance : ${valeurs.echeance}`,
   ];

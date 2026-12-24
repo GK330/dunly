@@ -272,3 +272,24 @@ describe("rappel demandé à la main", () => {
     });
   });
 });
+
+describe("rappel d'une facture payée en plusieurs fois", () => {
+  const ECHEANCIER = [
+    { date: "2026-12-01", montant: 28000 },
+    { date: DEMAIN, montant: 28250 },
+  ];
+
+  it("annonce l'échéance en cours et ce qu'il faut régler pour elle", async () => {
+    const monde = creerMonde({
+      factures: [facture({ montant_ttc: 56250, echeancier: ECHEANCIER })],
+      paiements: [{ factureId: "f1", montant: 28000 }],
+    });
+
+    await envoyerRappels({}, monde.deps);
+
+    const html = monde.envoyes[0].html;
+    expect(html).toContain("l&#39;échéance 2 sur 2 de la facture FAC-2026-001");
+    expect(html).toContain("28\u202f250 FCFA à régler");
+    expect(html).toContain("dont 28\u202f000 FCFA déjà réglés");
+  });
+});

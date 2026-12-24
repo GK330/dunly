@@ -33,6 +33,7 @@ export function saisieDepuisDevis({ devis, client }: DevisCharge): SaisieDocumen
     objet: devis.objet,
     emisLe: devis.emis_le,
     limite: devis.valable_jusqu_au,
+    echeancier: null,
     lignes: devis.lignes,
     total: totalLignes(devis.lignes),
   };

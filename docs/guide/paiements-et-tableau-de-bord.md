@@ -3,7 +3,7 @@
 ## Enregistrer un paiement
 
 1. Ouvrez la facture → « Enregistrer un paiement ».
-2. Saisissez le montant, la date et le mode (virement, espèces, mobile money…). Un acompte est un paiement comme un autre : la facture est payée quand le total est atteint.
+2. Saisissez le montant, la date et le mode (virement, espèces, mobile money…). Un acompte est un paiement comme un autre : la facture est payée quand le total est atteint. Si la facture se paie en plusieurs fois, chaque paiement couvre les échéances dans l'ordre ([Paiement en plusieurs fois](./factures-et-devis.md#paiement-en-plusieurs-fois)).
 3. « Envoyer le reçu » : le client reçoit un reçu numéroté en PDF. Vous voyez l'aperçu avant l'envoi.
 
 Dès qu'une facture est payée, ses relances s'arrêtent.

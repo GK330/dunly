@@ -4,7 +4,7 @@ Recevez sur votre téléphone, gratuitement :
 
 - **les réponses de vos clients** ;
 - **les relances à valider**, avec un bouton « Valider » ;
-- **un point chaque matin** : factures en retard, relances à valider, échéances de la semaine, encaissé du mois.
+- **un point le matin** : factures en retard, relances à valider, échéances de la semaine, encaissé du mois. Il n'est envoyé que si quelque chose a changé depuis le dernier ; la commande `/resume` le donne à tout moment.
 
 ## Relier Telegram
 

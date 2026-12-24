@@ -20,7 +20,7 @@ export async function traiterReponse(reponseId: string): Promise<string> {
 
   const { data: reponse } = await supabase
     .from("reponses_clients")
-    .select("id, user_id, facture_id, expediteur, corps, categorie, factures(numero, statut)")
+    .select("id, user_id, facture_id, relance_id, expediteur, corps, categorie, factures(numero, statut)")
     .eq("id", reponseId)
     .maybeSingle();
 
@@ -99,7 +99,9 @@ export async function traiterReponse(reponseId: string): Promise<string> {
       await notifierUtilisateur(supabase, reponse.user_id, {
         sujet: `Réponse de votre client : ${LIBELLES_CATEGORIE[classification.categorie].libelle} (facture n° ${facture?.numero ?? "?"})`,
         texte: [
-          `${reponse.expediteur} a répondu à votre relance pour la facture n° ${facture?.numero ?? "?"}.`,
+          reponse.relance_id
+            ? `${reponse.expediteur} a répondu à votre relance pour la facture n° ${facture?.numero ?? "?"}.`
+            : `${reponse.expediteur} vous a écrit. Message rattaché à la facture n° ${facture?.numero ?? "?"}.`,
           `Catégorie proposée par l'IA : ${LIBELLES_CATEGORIE[classification.categorie].libelle}.`,
           action.description,
           "Lisez la réponse et corrigez la catégorie si besoin.",

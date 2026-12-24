@@ -29,7 +29,7 @@ Sur la facture : « Arrêter les relances » (litige, accord avec le client…) 
 
 ## Les réponses de vos clients
 
-Quand un client répond à une relance, sa réponse apparaît dans **Réponses**, avec ce que Dunly en a compris :
+Quand un client vous écrit, son e-mail apparaît dans **Réponses**, avec ce que Dunly en a compris, et vous êtes prévenu (e-mail, et Telegram s'il est relié). Peu importe qu'il réponde à une relance, à une facture, à un rappel ou à un e-mail que vous lui avez envoyé hors de Dunly : il suffit qu'il écrive depuis l'adresse enregistrée sur sa fiche client. Citez le numéro de facture dans le sujet de vos e-mails : Dunly rattache le message à cette facture, sinon à la dernière facture non payée du client.
 
 | Le client… | Ce que fait Dunly |
 | --- | --- |
@@ -40,4 +40,4 @@ Quand un client répond à une relance, sa réponse apparaît dans **Réponses**
 
 Dunly ne marque jamais une facture payée tout seul. Si la catégorie est fausse, corrigez-la.
 
-Les réponses sont relevées chaque matin ; « Relever les réponses maintenant » le fait tout de suite.
+Les réponses sont relevées toutes les 10 minutes ; « Relever les réponses maintenant » le fait tout de suite.

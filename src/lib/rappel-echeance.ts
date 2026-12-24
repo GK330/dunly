@@ -28,6 +28,8 @@ export type DonneesRappel = {
   // Position de l'échéance par rapport au jour de l'envoi
   quand: "demain" | "aujourdhui" | "autre";
   reglement: { dejaRegle: string; resteAPayer: string } | null;
+  // Facture payée en plusieurs fois : l'échéance rappelée et ce qu'il faut régler pour elle
+  tranche?: { rang: number; nombre: number; aRegler: string } | null;
   avecFacture: boolean;
   avecRib: boolean;
   signature: string;
@@ -53,11 +55,28 @@ export function composerRappelEcheance(donnees: DonneesRappel) {
           ? "Vous trouverez la facture en pièce jointe."
           : null;
 
+  const tranche = donnees.tranche;
+  const quandTranche =
+    donnees.quand === "demain"
+      ? `tombe demain, le ${donnees.echeance}`
+      : donnees.quand === "aujourdhui"
+        ? `tombe aujourd'hui, le ${donnees.echeance}`
+        : `tombe le ${donnees.echeance}`;
+
+  const annonce = tranche
+    ? [
+        `Un petit rappel : l'échéance ${tranche.rang} sur ${tranche.nombre} de la facture ${donnees.numero}${objet ? ` pour « ${objet} »` : ""} ${quandTranche}, avec ${tranche.aRegler} à régler.`,
+        `Montant total de la facture : ${donnees.montant}${donnees.reglement ? `, dont ${donnees.reglement.dejaRegle} déjà réglés` : ""}.`,
+      ]
+    : [
+        `Un petit rappel : ${facture} ${echeance}.`,
+        ...(donnees.reglement
+          ? [`Vous avez déjà réglé ${donnees.reglement.dejaRegle} : il reste ${donnees.reglement.resteAPayer} à payer.`]
+          : []),
+      ];
+
   const corps = [
-    `Un petit rappel : ${facture} ${echeance}.`,
-    ...(donnees.reglement
-      ? [`Vous avez déjà réglé ${donnees.reglement.dejaRegle} : il reste ${donnees.reglement.resteAPayer} à payer.`]
-      : []),
+    ...annonce,
     ...(pieces ? [pieces] : []),
     "Si votre règlement est déjà parti, ne tenez pas compte de ce message. Pour toute question, il suffit d'y répondre.",
   ];

@@ -1,4 +1,5 @@
 import "server-only";
+import { lireEcheancierStocke, montantExigible } from "@/lib/echeancier";
 import { ajouterJours, aujourdhuiParis, statutAffiche } from "@/lib/facture";
 import type { ClientAdmin } from "@/lib/supabase/admin";
 import { calculerIndicateurs } from "@/lib/tableau-de-bord";
@@ -7,9 +8,11 @@ import {
   composerClavier,
   composerMessage,
   composerResume,
+  empreinteResume,
   envoyerTelegram,
   jetonTelegram,
   lireLiaison,
+  resumeANouveau,
   type DonneesResume,
   type LiaisonTelegram,
 } from "@/lib/telegram";
@@ -47,7 +50,7 @@ async function chargerDonneesResume(
   const [factures, paiements, relances] = await Promise.all([
     supabase
       .from("factures")
-      .select("id, montant_ttc, statut, brouillon, echeance")
+      .select("id, montant_ttc, statut, brouillon, echeance, echeancier")
       .eq("user_id", userId),
     supabase.from("paiements").select("facture_id, montant, paye_le").eq("user_id", userId),
     supabase
@@ -76,11 +79,16 @@ async function chargerDonneesResume(
     if (statutAffiche(facture, aujourdhui) !== "en_attente") continue;
     if (!facture.echeance || facture.echeance > limite) continue;
 
-    const reste = Number(facture.montant_ttc ?? 0) - (regle.get(facture.id) ?? 0);
-    if (reste <= 0) continue;
+    const dejaRegle = regle.get(facture.id) ?? 0;
+    // Paiement en plusieurs fois : seul le montant de l'échéance en cours est attendu cette semaine
+    const tranches = lireEcheancierStocke(facture.echeancier);
+    const attendu = tranches
+      ? montantExigible(tranches, dejaRegle, facture.echeance)
+      : Number(facture.montant_ttc ?? 0) - dejaRegle;
+    if (attendu <= 0) continue;
 
     nombreEcheancesSemaine++;
-    echeancesSemaine += reste;
+    echeancesSemaine += attendu;
   }
 
   return {
@@ -103,6 +111,11 @@ export async function envoyerResume(
   const resume = composerResume(await chargerDonneesResume(supabase, userId, aujourdhui));
   if (!resume) return false;
 
+  await expedierResume(chatId, resume);
+  return true;
+}
+
+async function expedierResume(chatId: string, resume: string): Promise<void> {
   const appUrl = process.env.APP_URL ?? "";
 
   await envoyerTelegram(
@@ -113,11 +126,10 @@ export async function envoyerResume(
       { libelle: "Voir les relances", url: `${appUrl}/relances` },
     ])
   );
-
-  return true;
 }
 
-// Tournée quotidienne : un résumé par compte relié, une seule fois par jour
+// Tournée quotidienne : un résumé par compte relié, une seule fois par jour,
+// et seulement s'il a changé depuis le dernier envoyé (la commande /resume le donne à tout moment)
 export async function envoyerResumesDuMatin(supabase: ClientAdmin, aujourdhui: string) {
   if (!jetonTelegram()) return { resumesEnvoyes: 0 };
 
@@ -132,8 +144,23 @@ export async function envoyerResumesDuMatin(supabase: ClientAdmin, aujourdhui: s
       if (!liaison || liaison.resume_le === aujourdhui) continue;
 
       try {
-        if (await envoyerResume(supabase, compte.id, liaison.chat_id, aujourdhui)) resumesEnvoyes++;
-        await enregistrerLiaison(supabase, compte.id, { ...liaison, resume_le: aujourdhui });
+        const resume = composerResume(await chargerDonneesResume(supabase, compte.id, aujourdhui));
+        let empreinte = liaison.resume_empreinte;
+
+        if (resumeANouveau(resume, liaison)) {
+          await expedierResume(liaison.chat_id, resume!);
+          empreinte = empreinteResume(resume!);
+          resumesEnvoyes++;
+        } else if (resume === null) {
+          // Rien à signaler : le prochain point qui aura du contenu partira
+          empreinte = undefined;
+        }
+
+        await enregistrerLiaison(supabase, compte.id, {
+          chat_id: liaison.chat_id,
+          resume_le: aujourdhui,
+          ...(empreinte ? { resume_empreinte: empreinte } : {}),
+        });
       } catch (erreur) {
         // Un compte en échec (bot bloqué, par exemple) ne prive pas les autres de leur résumé
         console.error("Résumé Telegram impossible :", erreur);

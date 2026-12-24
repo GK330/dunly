@@ -1,3 +1,4 @@
+import { dateEcheanceCourante, lireEcheancierStocke } from "@/lib/echeancier";
 import { formaterMontant } from "@/lib/facture";
 import { calculerReglement } from "@/lib/paiements";
 import type { ModePaiement } from "@/lib/recu";
@@ -18,6 +19,9 @@ export type FacturePayable = {
   montant_ttc: number;
   statut: string;
   brouillon: boolean;
+  // Paiement en plusieurs fois : l'échéance en cours suit les paiements
+  echeance?: string | null;
+  echeancier?: unknown;
 };
 
 export interface DepotPaiements {
@@ -29,6 +33,8 @@ export interface DepotPaiements {
   marquerFacturePayee(factureId: string, payeeLe: string): Promise<void>;
   rouvrirFacture(factureId: string): Promise<void>;
   annulerRelancesEnAttente(factureId: string): Promise<void>;
+  // Nouvelle échéance en cours : le rappel d'échéance est réarmé pour cette date
+  changerEcheance(factureId: string, echeance: string): Promise<void>;
 }
 
 export type DependancesPaiement = {
@@ -46,6 +52,18 @@ export class ErreurIntrouvable extends Error {
 }
 
 export type ResultatPaiement = { soldee: boolean; reste: number };
+
+// Facture payée en plusieurs fois : après un paiement (ou sa suppression), l'échéance en cours
+// devient la première qui n'est pas entièrement réglée
+async function suivreEcheancier(facture: FacturePayable, depot: DepotPaiements): Promise<void> {
+  const tranches = lireEcheancierStocke(facture.echeancier);
+  if (!tranches) return;
+
+  const { regle } = calculerReglement(facture.montant_ttc, await depot.montantsRegles(facture.id));
+  const echeance = dateEcheanceCourante(tranches, regle);
+
+  if (echeance !== facture.echeance) await depot.changerEcheance(facture.id, echeance);
+}
 
 export async function enregistrerPaiement(
   saisie: SaisiePaiement,
@@ -77,6 +95,7 @@ export async function enregistrerPaiement(
 
   const soldee = saisie.montant === reglement.reste;
   if (soldee) await depot.marquerFacturePayee(facture.id, maintenant);
+  else await suivreEcheancier(facture, depot);
 
   // Tout paiement annule les relances en attente d'envoi : leur texte ne tient pas compte
   // du versement. Si un reste est dû et en retard, une nouvelle relance est préparée.
@@ -93,6 +112,9 @@ export async function supprimerPaiement(
 ): Promise<void> {
   const supprime = await depot.supprimerPaiement(cible.factureId, cible.paiementId);
   if (!supprime) throw new ErreurIntrouvable("Paiement");
+
+  const facture = await depot.trouverFacture(cible.factureId);
+  if (facture) await suivreEcheancier(facture, depot);
 
   await depot.rouvrirFacture(cible.factureId);
   preparerRelance(cible.factureId);

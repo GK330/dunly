@@ -20,7 +20,7 @@ type Props = {
   contenu: string;
   niveau: NiveauRelance;
   valeurs: ValeursRelance;
-  reglement: { dejaRegle: string; resteAPayer: string } | null;
+  reglement: { dejaRegle: string; resteAPayer: string; echu?: string } | null;
   signature: string;
   origine: string | null;
   actions: React.ReactNode;

@@ -10,6 +10,7 @@ import Montant from "@/components/Montant";
 import PaiementsFacture from "@/components/PaiementsFacture";
 import { LectureIAPanneau } from "@/components/LectureIA";
 import type { Relance } from "@/lib/contexte-relance";
+import { echeancesAffichees, etatEcheancier, lireEcheancierStocke } from "@/lib/echeancier";
 import { messageWhatsAppFacture } from "@/lib/envoi-facture";
 import type { Extraction } from "@/lib/extraction";
 import {
@@ -81,6 +82,10 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
   const paiements = (donneesPaiements ?? []) as Paiement[];
   const reglement = calculerReglement(facture.montant_ttc, paiements);
   const lignes = lignesDepuisBase(facture.lignes);
+  // Paiement en plusieurs fois : état de chaque échéance d'après les paiements reçus
+  const tranches = lireEcheancierStocke(facture.echeancier);
+  const etatTranches = tranches ? etatEcheancier(tranches, reglement.regle) : null;
+  const trancheEnCours = etatTranches?.find((tranche) => tranche.statut === "en_cours") ?? null;
 
   const parametres = user ? await lireParametres(supabase, user.id) : null;
 
@@ -100,6 +105,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
           montant: formaterMontant(facture.montant_ttc),
           dateFacture: formaterDate(facture.emise_le),
           echeance: formaterDate(facture.echeance),
+          echeances: echeancesAffichees(facture.echeancier),
           reglement:
             reglement.regle > 0
               ? {
@@ -216,9 +222,14 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
             </dd>
             <dt className="text-stone-500">Émise le</dt>
             <dd>{formaterDate(facture.emise_le)}</dd>
-            <dt className="text-stone-500">Échéance</dt>
+            <dt className="text-stone-500">{etatTranches ? "Échéance en cours" : "Échéance"}</dt>
             <dd>
               {formaterDate(facture.echeance)}
+              {etatTranches && trancheEnCours && (
+                <span className="ml-1 text-stone-500">
+                  ({trancheEnCours.rang} sur {etatTranches.length})
+                </span>
+              )}
               {retard > 0 && <span className="ml-2 text-red-700">({retard} jours de retard)</span>}
             </dd>
             {facture.payee_le && (
@@ -341,7 +352,7 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
                     : !parametres.rappel_veille
                       ? "Le rappel automatique est désactivé."
                       : facture.echeance && facture.echeance >= aujourdhui
-                        ? `Un rappel partira la veille de l’échéance, le ${formaterDate(ajouterJours(facture.echeance, -1))}, quand vous ouvrirez l’application.`
+                        ? `Un rappel partira la veille de l’échéance${etatTranches ? " en cours" : ""}, le ${formaterDate(ajouterJours(facture.echeance, -1))}, quand vous ouvrirez l’application.`
                         : "L’échéance est passée : ce sont les relances qui prennent le relais."}{" "}
                 {!rappelEnvoyeLe && !parametres.rappel_veille && (
                   <Link href="/parametres" className="lien">
@@ -367,6 +378,57 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
                   />
                 </div>
               )}
+            </div>
+          )}
+
+          {etatTranches && (
+            <div className="carte p-5">
+              <h2 className="font-titre text-lg font-semibold">
+                Paiement en {etatTranches.length} fois
+              </h2>
+              <ul className="mt-3 flex flex-col gap-2 text-sm">
+                {etatTranches.map((tranche) => {
+                  const enRetard = tranche.statut !== "payee" && tranche.date < aujourdhui;
+                  return (
+                    <li key={tranche.rang} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Échéance {tranche.rang} · {formaterDate(tranche.date)}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="font-mono">{formaterMontant(tranche.montant)}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            tranche.statut === "payee"
+                              ? "bg-green-100 text-green-800"
+                              : enRetard
+                                ? "bg-red-100 text-red-800"
+                                : tranche.statut === "en_cours"
+                                  ? "bg-amber-100 text-amber-900"
+                                  : "bg-stone-100 text-stone-800"
+                          }`}
+                        >
+                          {tranche.statut === "payee"
+                            ? "Payée"
+                            : enRetard
+                              ? "En retard"
+                              : tranche.statut === "en_cours"
+                                ? "En cours"
+                                : "À venir"}
+                        </span>
+                      </span>
+                      {tranche.statut !== "payee" && tranche.couvert > 0 && (
+                        <span className="w-full text-stone-500">
+                          {formaterMontant(tranche.couvert)} déjà réglés sur cette échéance.
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-3 text-sm text-stone-500">
+                Chaque paiement enregistré couvre les échéances dans l’ordre. Le rappel et les
+                relances suivent l’échéance en cours.
+              </p>
             </div>
           )}
 
@@ -479,6 +541,11 @@ export default async function DetailFacture({ params }: { params: Promise<{ id: 
                       : String(facture.montant_ttc).replace(".", ","),
                   emise_le: facture.emise_le ?? "",
                   echeance: facture.echeance ?? "",
+                  echeancier:
+                    tranches?.map((tranche) => ({
+                      date: tranche.date,
+                      montant: String(tranche.montant).replace(".", ","),
+                    })) ?? null,
                 }}
               />
             </>

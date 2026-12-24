@@ -1,0 +1,36 @@
+# Relève des réponses des clients toutes les 10 minutes (ADR-0016) : la tâche planifiée
+# gratuite de Vercel ne tourne qu'une fois par jour. Appelle /api/jobs/releve-reponses avec le secret de la tournée.
+#
+# À configurer une fois dans le dépôt GitHub (Settings → Secrets and variables → Actions) :
+#   - secret   CRON_SECRET : la même valeur que la variable CRON_SECRET de Vercel ;
+#   - variable APP_URL     : l'adresse du site en ligne, sans « / » final.
+name: Relève des réponses
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: releve-reponses
+  cancel-in-progress: false
+
+jobs:
+  relever:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Appeler la relève
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$APP_URL" ]; then
+            echo "::error::Le secret CRON_SECRET ou la variable APP_URL n'est pas configuré dans le dépôt."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 150 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/jobs/releve-reponses"
