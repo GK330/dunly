@@ -19,5 +19,5 @@ Chaque décision structurante est consignée dans un ADR court. Un ADR accepté 
 | [0013](./0013-cas-usage-injectes.md) | Règles métier dans des cas d'usage à dépendances injectées | Accepté |
 | [0014](./0014-acces-equipe-testeurs-invitation.md) | Accès réservé : équipe, comptes de test et code d'invitation | Accepté |
 | [0015](./0015-notifications-telegram.md) | Notifications Telegram | Accepté |
-| [0016](./0016-releve-frequente-github-actions.md) | Relève des réponses toutes les 10 minutes par GitHub Actions | Proposé |
+| [0016](./0016-releve-frequente-github-actions.md) | Relève des réponses toutes les 10 minutes par GitHub Actions | Accepté |
 | [0017](./0017-documentation-dans-le-depot.md) | Documentation dans le dépôt, publiée sur GitHub Pages | Accepté |

@@ -41,6 +41,7 @@ describe("actionPourCategorie", () => {
     const action = actionPourCategorie({ categorie: "promesse_paiement", date_promise: "2026-10-25" }, AUJOURDHUI);
     expect(action.pauseJusquau).toBe("2026-10-27");
     expect(action.arreter).toBe(false);
+    expect(action.alerter).toBe(true);
   });
 
   it("promesse sans date : pause de 7 jours", () => {

@@ -1,4 +1,5 @@
 import { aujourdhuiParis } from "@/lib/facture";
+import { refuserTacheNonAutorisee } from "@/lib/secret-taches";
 import { creerClientAdmin } from "@/lib/supabase/admin";
 import { envoyerRappelsEcheance } from "@/lib/taches/envoyer-rappels";
 import { releverReponses } from "@/lib/taches/relever-reponses";
@@ -15,16 +16,8 @@ export const maxDuration = 300;
 // Tournée quotidienne, appelée par la tâche planifiée de Vercel (vercel.json).
 // Vercel joint automatiquement « Authorization: Bearer <CRON_SECRET> » : tout autre appel est refusé.
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-
-  if (!secret) {
-    console.error("CRON_SECRET n'est pas définie : tournée refusée.");
-    return Response.json({ erreur: "Configuration incomplète." }, { status: 500 });
-  }
-
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) {
-    return Response.json({ erreur: "Accès refusé." }, { status: 401 });
-  }
+  const refus = refuserTacheNonAutorisee(request, "tournée");
+  if (refus) return refus;
 
   // Aucune session : client administrateur
   const supabase = creerClientAdmin();

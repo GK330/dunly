@@ -20,6 +20,19 @@ Déclenchement manuel en local :
 curl.exe -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/jobs/relances-quotidiennes
 ```
 
+## La relève fréquente
+
+`GET /api/jobs/releve-reponses`, appelée **toutes les 10 minutes** par le workflow GitHub Actions `.github/workflows/releve-reponses.yml`, avec le même `Authorization: Bearer <CRON_SECRET>` ([ADR-0016](../adr/0016-releve-frequente-github-actions.md)). Elle relève la boîte Gmail puis classe les réponses en attente. Elle est idempotente, comme la tournée.
+
+À configurer une fois dans le dépôt GitHub (Settings → Secrets and variables → Actions) :
+
+| Nom | Type | Valeur |
+| --- | --- | --- |
+| `CRON_SECRET` | Secret | La même valeur que dans Vercel. |
+| `APP_URL` | Variable | L'adresse du site en ligne, sans « / » final. |
+
+GitHub peut retarder une exécution de quelques minutes, et suspend les tâches planifiées après 60 jours sans activité sur le dépôt : elles se réactivent depuis l'onglet Actions.
+
 ## Traitements après réponse
 
 La lecture d'un PDF et le classement d'une réponse continuent après la réponse HTTP (`after()`), avec quelques nouvelles tentatives espacées. Ce qui échoue est repris par la tournée.
@@ -27,7 +40,7 @@ La lecture d'un PDF et le classement d'une réponse continuent après la répons
 ## Gmail
 
 - Envoi en SMTP (`src/lib/messagerie.ts`) ; garde-fou hors production (`src/lib/email.ts`).
-- Relève en IMAP : messages de la dernière semaine, adressés à une adresse `+relance-<id>`. Un message déjà enregistré est ignoré (identifiant unique).
+- Relève en IMAP : messages de la dernière semaine adressés à une adresse `+relance-<id>`, ou envoyés depuis l'adresse d'un client connu. Un message déjà enregistré n'est pas relu (identifiant unique). Rattachement à une facture : `src/lib/rattachement-reponse.ts`.
 
 ## Telegram
 

@@ -126,16 +126,34 @@ export async function envoyerMessage(message: MessageAEnvoyer): Promise<void> {
 
 export type ReponseRecue = {
   identifiant: string;
-  relanceId: string;
+  // null : e-mail d'un client connu qui ne répond pas à une relance
+  relanceId: string | null;
   expediteur: string;
   sujet: string | null;
   texte: string;
   recuLe: string;
 };
 
-// Réponses aux relances arrivées dans la boîte de réception depuis une date.
-// Seuls les messages adressés à une adresse nom+relance-<id>@… sont lus.
-export async function listerReponsesRecues(depuis: Date): Promise<ReponseRecue[]> {
+// Identifiant d'un message tel que l'enregistre la relève
+export function identifiantMessage(messageId: string | undefined, adresse: string, uid: number): string {
+  return messageId?.trim() || `${adresse}:${uid}`;
+}
+
+// Comparaison des identifiants sans les chevrons ni la casse
+export function cleIdentifiant(identifiant: string): string {
+  return identifiant.trim().replace(/^<|>$/g, "").toLowerCase();
+}
+
+export type FiltreReleve = {
+  // Adresses des clients connus, en minuscules : leurs e-mails sont lus même hors relance
+  expediteurs: Set<string>;
+  // Identifiants des messages déjà enregistrés : ils ne sont pas relus
+  dejaEnregistres: Set<string>;
+};
+
+// E-mails des clients arrivés dans la boîte de réception depuis une date : réponses aux relances
+// (adresse nom+relance-<id>@…) et tout message venant de l'adresse d'un client connu (ADR-0016).
+export async function listerReponsesRecues(depuis: Date, filtre: FiltreReleve): Promise<ReponseRecue[]> {
   const compte = lireCompte();
 
   const client = new ImapFlow({
@@ -164,8 +182,10 @@ export async function listerReponsesRecues(depuis: Date): Promise<ReponseRecue[]
       const numeros = await client.search({ since: depuis }, { uid: true });
       if (!numeros || numeros.length === 0) return reponses;
 
-      // 1. En-têtes seulement : on ne garde que les réponses à une relance
-      const retenus: { uid: number; relanceId: string }[] = [];
+      const dejaEnregistres = new Set([...filtre.dejaEnregistres].map(cleIdentifiant));
+
+      // 1. En-têtes seulement : réponses à une relance et e-mails des clients connus, pas encore enregistrés
+      const retenus: { uid: number; relanceId: string | null }[] = [];
       for await (const message of client.fetch(numeros, { envelope: true }, { uid: true })) {
         const destinataires = [...(message.envelope?.to ?? []), ...(message.envelope?.cc ?? [])]
           .map((destinataire) => destinataire.address ?? "")
@@ -174,9 +194,13 @@ export async function listerReponsesRecues(depuis: Date): Promise<ReponseRecue[]
         const expediteur = message.envelope?.from?.[0]?.address?.toLowerCase();
 
         // Un message qu'on s'est envoyé à soi-même (envoi d'essai) n'est pas une réponse
-        if (relanceId && expediteur !== compte.adresse.toLowerCase()) {
-          retenus.push({ uid: message.uid, relanceId });
-        }
+        if (!expediteur || expediteur === compte.adresse.toLowerCase()) continue;
+        if (!relanceId && !filtre.expediteurs.has(expediteur)) continue;
+
+        const identifiant = identifiantMessage(message.envelope?.messageId, compte.adresse, message.uid);
+        if (dejaEnregistres.has(cleIdentifiant(identifiant))) continue;
+
+        retenus.push({ uid: message.uid, relanceId });
       }
 
       // 2. Contenu complet des réponses retenues, en texte brut : c'est ce texte que l'IA classera
@@ -187,7 +211,7 @@ export async function listerReponsesRecues(depuis: Date): Promise<ReponseRecue[]
         const contenu = await simpleParser(message.source);
 
         reponses.push({
-          identifiant: contenu.messageId ?? `${compte.adresse}:${uid}`,
+          identifiant: identifiantMessage(contenu.messageId, compte.adresse, uid),
           relanceId,
           expediteur: contenu.from?.value[0]?.address ?? "",
           sujet: contenu.subject ?? null,

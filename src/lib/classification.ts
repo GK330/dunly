@@ -81,7 +81,8 @@ export function actionPourCategorie(
       return {
         pauseJusquau: pause,
         arreter: false,
-        alerter: false,
+        // Toute réponse est notifiée (ADR-0016), promesse comprise : l'utilisateur sait qu'on lui a écrit
+        alerter: true,
         description: classification.date_promise
           ? "Relances en pause jusqu’à la date promise + 2 jours."
           : "Relances en pause pendant 7 jours (aucune date promise).",

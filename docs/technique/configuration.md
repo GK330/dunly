@@ -14,7 +14,7 @@ Les variables sont listées dans `.env.example`. En local, copiez-le en `.env.lo
 | `EMAILS_AUTORISES` | Recommandée | Adresses de l'équipe, séparées par des virgules. Vide : tout compte a les droits de l'équipe. |
 | `EMAILS_TESTEURS` | Non | Adresses de testeurs explicites (en plus des comptes hors équipe). |
 | `CODE_INVITATION` | Oui en ligne | Phrase à saisir pour créer un compte. La changer ferme les inscriptions. |
-| `CRON_SECRET` | Oui | Secret joint par Vercel à l'appel de la tournée. Longue chaîne aléatoire. |
+| `CRON_SECRET` | Oui | Secret joint par Vercel à l'appel de la tournée, et par GitHub Actions à celui de la relève. Longue chaîne aléatoire. À recopier dans les secrets du dépôt GitHub. |
 | `GMAIL_ADRESSE` | Oui | Boîte Gmail d'envoi et de relève. |
 | `GMAIL_MOT_DE_PASSE` | Oui | Mot de passe d'application Google (16 lettres). Secret. |
 | `EMAIL_NOM_EXPEDITEUR` | Non | Nom affiché comme expéditeur. |

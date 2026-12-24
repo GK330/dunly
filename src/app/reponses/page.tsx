@@ -49,13 +49,14 @@ export default async function ListeReponses() {
 
       <h1 className="titre-page">Réponses des clients</h1>
       <p className="mt-2 max-w-3xl text-stone-600">
-        Les réponses à vos relances sont classées par l’IA dans une catégorie fixe. Corrigez la
+        Les e-mails de vos clients sont classés par l’IA dans une catégorie fixe. Corrigez la
         catégorie si elle est fausse : la correction est enregistrée, mais elle n’annule pas
         l’action automatique déjà appliquée (utilisez les boutons de la facture).
       </p>
       <p className="mt-2 max-w-3xl text-sm text-stone-500">
-        Votre boîte Gmail est relevée une fois par jour. Seules les réponses faites directement
-        à un e-mail de relance sont reconnues.
+        Votre boîte Gmail est relevée toutes les 10 minutes. Tout e-mail envoyé depuis l’adresse
+        d’un client est reconnu, et rattaché à la facture citée dans le sujet ou à sa dernière
+        facture non payée.
       </p>
       <div className="mt-4">
         <BoutonAction
@@ -70,8 +71,8 @@ export default async function ListeReponses() {
 
       {!error && reponses.length === 0 && (
         <p className="mt-6 carte p-6 text-stone-600">
-          Aucune réponse pour l’instant. Quand un client répond à une relance, sa réponse
-          apparaît ici, classée par l’IA.
+          Aucune réponse pour l’instant. Quand un client vous écrit, son e-mail apparaît ici,
+          classé par l’IA.
         </p>
       )}
 

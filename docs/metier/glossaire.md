@@ -10,7 +10,7 @@
 | Relance | Message envoyé au client après l'échéance, de niveau 1, 2 ou 3. |
 | Rappel d'échéance | Message envoyé au client la veille de l'échéance, avec le RIB. Ce n'est pas une relance. |
 | Tournée | Traitement automatique quotidien : prépare et envoie les relances, relève les réponses, envoie les rappels et le point du matin. |
-| Relève | Lecture de la boîte Gmail pour trouver les réponses des clients. |
+| Relève | Lecture de la boîte Gmail, toutes les 10 minutes, pour trouver les e-mails des clients. |
 | Réponse classée | Réponse d'un client à laquelle l'IA a attribué une catégorie de la liste fixe. |
 | Ticket du mois | Encadré du tableau de bord : encaissé, dépenses, à mettre de côté, ce que le dirigeant peut se verser. |
 | Versement personnel | Somme que le dirigeant se verse. Enregistrée avec les dépenses, mais ce n'est pas une dépense de l'entreprise. |
