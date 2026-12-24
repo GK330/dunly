@@ -1,5 +1,6 @@
 import type { CategorieDepense, Depense } from "@/lib/depenses";
-import { statutAffiche, type Facture } from "@/lib/facture";
+import { lireEcheancierStocke, montantExigible } from "@/lib/echeancier";
+import { ajouterJours, statutAffiche, type Facture } from "@/lib/facture";
 import type { Paiement } from "@/lib/paiements";
 
 // Tous les calculs se font en centimes, en TypeScript : jamais par l'IA,
@@ -22,7 +23,9 @@ export type Indicateurs = {
   nombreEnRetard: number;
 };
 
-type FacturePourCalcul = Pick<Facture, "id" | "montant_ttc" | "statut" | "brouillon" | "echeance">;
+type FacturePourCalcul = Pick<Facture, "id" | "montant_ttc" | "statut" | "brouillon" | "echeance"> & {
+  echeancier?: unknown;
+};
 type PaiementPourCalcul = Pick<Paiement, "facture_id" | "montant" | "paye_le">;
 type DepensePourCalcul = Pick<Depense, "categorie" | "montant" | "payee_le">;
 
@@ -32,7 +35,8 @@ function enCentimes(montant: number | string | null): number {
 
 // Encaissé : les paiements reçus dans le mois, acomptes compris.
 // À te verser : encaissé − dépenses de l'entreprise − part mise de côté (calculée sur l'encaissé).
-// En attente et en retard : ce qui reste dû sur chaque facture non soldée.
+// En attente et en retard : ce qui reste dû sur chaque facture non soldée. Pour une facture
+// payée en plusieurs fois, seules les échéances passées comptent en retard, le reste en attente.
 export function calculerIndicateurs(
   factures: FacturePourCalcul[],
   paiements: PaiementPourCalcul[],
@@ -83,7 +87,18 @@ export function calculerIndicateurs(
     // Une facture entièrement réglée n'attend plus rien, même si son statut n'a pas suivi
     if (reste === 0) continue;
 
-    if (statut === "en_retard") {
+    const tranches = lireEcheancierStocke(facture.echeancier);
+
+    if (statut === "en_retard" && tranches) {
+      const regle = (regleParFacture.get(facture.id) ?? 0) / 100;
+      const echu = Math.min(reste, enCentimes(montantExigible(tranches, regle, ajouterJours(aujourdhui, -1))));
+      enRetard += echu;
+      nombreEnRetard++;
+      if (reste > echu) {
+        enAttente += reste - echu;
+        nombreEnAttente++;
+      }
+    } else if (statut === "en_retard") {
       enRetard += reste;
       nombreEnRetard++;
     } else if (statut === "en_attente") {

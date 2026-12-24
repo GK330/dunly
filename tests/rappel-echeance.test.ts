@@ -51,3 +51,21 @@ describe("rappel d'échéance", () => {
     expect(cheminRib("abc", "123")).toBe("abc/rib/123");
   });
 });
+
+describe("rappel d'une échéance parmi plusieurs", () => {
+  it("donne le rang de l'échéance et son montant, puis le total de la facture", () => {
+    const email = composerRappelEcheance({
+      ...RAPPEL,
+      montant: "56 250 FCFA",
+      echeance: "25/12/2026",
+      reglement: { dejaRegle: "28 000 FCFA", resteAPayer: "28 250 FCFA" },
+      tranche: { rang: 2, nombre: 2, aRegler: "28 250 FCFA" },
+    });
+
+    expect(email.html).toContain(
+      "l&#39;échéance 2 sur 2 de la facture FAC-2026-002 pour « Boutique en ligne » tombe demain, le 25/12/2026, avec 28 250 FCFA à régler."
+    );
+    expect(email.html).toContain("Montant total de la facture : 56 250 FCFA, dont 28 000 FCFA déjà réglés.");
+    expect(email.html).not.toContain("il reste");
+  });
+});

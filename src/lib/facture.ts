@@ -12,7 +12,10 @@ export type Facture = {
   numero: string | null;
   montant_ttc: number | null;
   emise_le: string | null;
+  // Échéance en cours : celle de l'échéancier qui n'est pas encore réglée, ou l'unique échéance
   echeance: string | null;
+  // Paiement en plusieurs fois : [{ date, montant }], relu avec lireEcheancierStocke (null : en une fois)
+  echeancier: unknown;
   statut: StatutFacture;
   payee_le: string | null;
   brouillon: boolean;
@@ -22,7 +25,7 @@ export type Facture = {
 };
 
 export const COLONNES_FACTURE =
-  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, statut, payee_le, brouillon, etat_analyse, message_erreur, created_at";
+  "id, user_id, client_id, numero, montant_ttc, emise_le, echeance, echeancier, statut, payee_le, brouillon, etat_analyse, message_erreur, created_at";
 
 export type Client = {
   id: string;

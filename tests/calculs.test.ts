@@ -98,6 +98,33 @@ describe("calculerIndicateurs", () => {
     expect(indicateurs.tuPeuxTeVerser).toBe(544.32);
     expect(indicateurs.nombreEnRetard).toBe(1);
   });
+
+  it("facture en plusieurs fois : seule l'échéance passée compte en retard", () => {
+    const indicateurs = calculerIndicateurs(
+      [
+        {
+          ...base,
+          id: "f",
+          montant_ttc: 56250,
+          statut: "en_attente",
+          echeance: "2026-12-15",
+          echeancier: [
+            { date: "2026-12-15", montant: 28000 },
+            { date: "2026-12-25", montant: 28250 },
+          ],
+        },
+      ],
+      [{ facture_id: "f", montant: 10000, paye_le: "2026-12-10" }],
+      [],
+      0,
+      "2026-12-20"
+    );
+
+    expect(indicateurs.enRetard).toBe(18000);
+    expect(indicateurs.enAttente).toBe(28250);
+    expect(indicateurs.nombreEnRetard).toBe(1);
+    expect(indicateurs.nombreEnAttente).toBe(1);
+  });
 });
 
 describe("normaliserExtraction", () => {

@@ -11,7 +11,7 @@ export function creerDepotRappels(supabase: ClientAdmin): DepotRappels {
       let requete = supabase
         .from("factures")
         .select(
-          "id, user_id, numero, objet, montant_ttc, echeance, fichier_chemin, rappel_echeance_envoye_le, clients(nom, email)"
+          "id, user_id, numero, objet, montant_ttc, echeance, echeancier, fichier_chemin, rappel_echeance_envoye_le, clients(nom, email)"
         )
         .eq("statut", "en_attente")
         .eq("brouillon", false);

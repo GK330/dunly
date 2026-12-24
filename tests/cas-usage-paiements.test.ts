@@ -22,6 +22,7 @@ function creerMonde(depart: {
   const paiements = [...(depart.paiements ?? [])];
   const relances = [...(depart.relances ?? [])];
   const relancesPreparees: string[] = [];
+  const echeancesChangees: string[] = [];
 
   const depot: DepotPaiements = {
     async trouverFacture(id) {
@@ -51,6 +52,10 @@ function creerMonde(depart: {
         facture.payee_le = null;
       }
     },
+    async changerEcheance(id, echeance) {
+      factures.find((f) => f.id === id)!.echeance = echeance;
+      echeancesChangees.push(echeance);
+    },
     async annulerRelancesEnAttente(factureId) {
       for (const relance of relances) {
         if (relance.factureId === factureId && ["brouillon", "validee"].includes(relance.statut)) {
@@ -65,6 +70,7 @@ function creerMonde(depart: {
     paiements,
     relances,
     relancesPreparees,
+    echeancesChangees,
     deps: {
       depot,
       aujourdhui: "2026-12-15",
@@ -241,5 +247,59 @@ describe("supprimer un paiement", () => {
     );
     expect(monde.paiements).toHaveLength(1);
     expect(monde.relancesPreparees).toEqual([]);
+  });
+});
+
+describe("facture payée en plusieurs fois", () => {
+  // 56 250 FCFA : 28 000 le 15 décembre, 28 250 le 25 décembre
+  const EN_DEUX_FOIS: FacturePayable = {
+    id: "f1",
+    montant_ttc: 56250,
+    statut: "en_attente",
+    brouillon: false,
+    echeance: "2026-12-15",
+    echeancier: [
+      { date: "2026-12-15", montant: 28000 },
+      { date: "2026-12-25", montant: 28250 },
+    ],
+  };
+
+  it("la première échéance réglée, l'échéance en cours passe à la suivante", async () => {
+    const monde = creerMonde({ factures: [{ ...EN_DEUX_FOIS }] });
+
+    await enregistrerPaiement(saisie(28000), monde.deps);
+
+    expect(monde.factures[0].echeance).toBe("2026-12-25");
+    expect(monde.echeancesChangees).toEqual(["2026-12-25"]);
+    // La relance est préparée après le changement d'échéance : elle voit la nouvelle date
+    expect(monde.relancesPreparees).toEqual(["f1"]);
+  });
+
+  it("un paiement partiel de l'échéance ne change pas l'échéance en cours", async () => {
+    const monde = creerMonde({ factures: [{ ...EN_DEUX_FOIS }] });
+
+    await enregistrerPaiement(saisie(20000), monde.deps);
+
+    expect(monde.factures[0].echeance).toBe("2026-12-15");
+    expect(monde.echeancesChangees).toEqual([]);
+  });
+
+  it("supprimer le paiement ramène l'échéance en cours à la précédente", async () => {
+    const monde = creerMonde({
+      factures: [{ ...EN_DEUX_FOIS, echeance: "2026-12-25" }],
+      paiements: [{ id: "p1", factureId: "f1", montant: 28000 }],
+    });
+
+    await supprimerPaiement({ factureId: "f1", paiementId: "p1" }, monde.deps);
+
+    expect(monde.factures[0].echeance).toBe("2026-12-15");
+  });
+
+  it("une facture payée en une fois garde son échéance", async () => {
+    const monde = creerMonde({ factures: [{ ...FACTURE, echeance: "2026-12-01" }] });
+
+    await enregistrerPaiement(saisie(40000), monde.deps);
+
+    expect(monde.echeancesChangees).toEqual([]);
   });
 });

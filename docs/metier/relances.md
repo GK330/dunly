@@ -4,6 +4,10 @@
 
 Si l'option est activée dans Paramètres, un rappel part au client **la veille de l'échéance**, avec le RIB de l'entreprise en pièce jointe. Si la tournée n'a pas tourné ce jour-là, il part encore le jour de l'échéance ; après, ce sont les relances qui prennent le relais.
 
+Un seul rappel automatique part par échéance. Si l'échéance de la facture change (échéance suivante d'un paiement en plusieurs fois, report accordé), le rappel déjà envoyé ne compte plus : un nouveau rappel part la veille de la nouvelle échéance.
+
+Pour une facture payée en plusieurs fois, le rappel annonce le rang de l'échéance (« échéance 2 sur 3 ») et le montant à régler pour elle ; les relances portent sur l'échéance en cours, et leur récapitulatif ajoute la part échue à ce jour.
+
 ## Les trois niveaux de relance
 
 | Niveau | Ton | À partir de |

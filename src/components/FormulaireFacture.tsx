@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EditeurEcheancier, { type TrancheSaisie } from "@/components/EditeurEcheancier";
 import { LIMITES } from "@/lib/facture";
+import { analyserMontant } from "@/lib/validation";
 
 type Saisie = {
   client_id: string;
@@ -16,7 +18,7 @@ type Saisie = {
 type Props = {
   clients: { id: string; nom: string }[];
   // Absent : création. Présent : modification, ou validation d'un brouillon issu d'un PDF
-  facture?: { id: string; brouillon: boolean } & Partial<Saisie>;
+  facture?: { id: string; brouillon: boolean; echeancier?: TrancheSaisie[] | null } & Partial<Saisie>;
 };
 
 export default function FormulaireFacture({ clients, facture }: Props) {
@@ -28,6 +30,8 @@ export default function FormulaireFacture({ clients, facture }: Props) {
     emise_le: facture?.emise_le ?? "",
     echeance: facture?.echeance ?? "",
   });
+  // Paiement en plusieurs fois (null : en une fois)
+  const [echeancier, setEcheancier] = useState<TrancheSaisie[] | null>(facture?.echeancier ?? null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
@@ -38,7 +42,9 @@ export default function FormulaireFacture({ clients, facture }: Props) {
     saisie.numero.trim() !== "" &&
     saisie.montant_ttc.trim() !== "" &&
     saisie.emise_le !== "" &&
-    saisie.echeance !== "";
+    (echeancier
+      ? echeancier.every((tranche) => tranche.date !== "" && tranche.montant.trim() !== "")
+      : saisie.echeance !== "");
 
   function modifier(champ: keyof Saisie, valeur: string) {
     setSaisie((precedente) => ({ ...precedente, [champ]: valeur }));
@@ -54,7 +60,8 @@ export default function FormulaireFacture({ clients, facture }: Props) {
       const reponse = await fetch(facture ? `/api/factures/${facture.id}` : "/api/factures", {
         method: facture ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(saisie),
+        // Un échéancier vide indique au serveur que la facture se paie en une fois
+        body: JSON.stringify({ ...saisie, echeancier: echeancier ?? [] }),
       });
       const donnees = await reponse.json();
 
@@ -109,7 +116,8 @@ export default function FormulaireFacture({ clients, facture }: Props) {
         </select>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* items-end : un libellé sur deux lignes ne décale pas les champs voisins */}
+      <div className="grid items-end gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="numero" className="block font-medium">
             Numéro
@@ -148,19 +156,29 @@ export default function FormulaireFacture({ clients, facture }: Props) {
             className="champ mt-1"
           />
         </div>
-        <div>
-          <label htmlFor="echeance" className="block font-medium">
-            Échéance
-          </label>
-          <input
-            id="echeance"
-            type="date"
-            value={saisie.echeance}
-            onChange={(e) => modifier("echeance", e.target.value)}
-            className="champ mt-1"
-          />
-        </div>
+        {!echeancier && (
+          <div>
+            <label htmlFor="echeance" className="block font-medium">
+              Échéance
+            </label>
+            <input
+              id="echeance"
+              type="date"
+              value={saisie.echeance}
+              onChange={(e) => modifier("echeance", e.target.value)}
+              className="champ mt-1"
+            />
+          </div>
+        )}
       </div>
+
+      <EditeurEcheancier
+        valeur={echeancier}
+        onChange={setEcheancier}
+        montantTotal={analyserMontant(saisie.montant_ttc)}
+        premiereDate={saisie.echeance}
+        prefixe="facture-echeancier"
+      />
 
       <button
         type="submit"

@@ -1,4 +1,5 @@
 import { estTesteur, MESSAGE_ENVOI_TESTEUR } from "@/lib/acces";
+import { echeancesAffichees } from "@/lib/echeancier";
 import { envoyerEmail } from "@/lib/email";
 import { composerEmailFacture, nomFichierFacture } from "@/lib/envoi-facture";
 import { formaterDate, formaterMontant } from "@/lib/facture";
@@ -18,6 +19,7 @@ type FactureAEnvoyer = {
   montant_ttc: number | null;
   emise_le: string | null;
   echeance: string | null;
+  echeancier: unknown;
   brouillon: boolean;
   fichier_chemin: string | null;
   objet: string | null;
@@ -48,7 +50,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const { data } = await supabase
       .from("factures")
       .select(
-        "id, user_id, numero, montant_ttc, emise_le, echeance, brouillon, fichier_chemin, objet, clients(nom, email)"
+        "id, user_id, numero, montant_ttc, emise_le, echeance, echeancier, brouillon, fichier_chemin, objet, clients(nom, email)"
       )
       .eq("id", id)
       .maybeSingle();
@@ -93,6 +95,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       montant: formaterMontant(facture.montant_ttc),
       dateFacture: formaterDate(facture.emise_le),
       echeance: formaterDate(facture.echeance),
+      echeances: echeancesAffichees(facture.echeancier),
       reglement:
         reglement.regle > 0
           ? {

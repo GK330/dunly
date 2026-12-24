@@ -13,6 +13,7 @@
 | `0005_depenses.sql` | Dépenses et versements personnels. |
 | `0006_factures_devis_whatsapp.sql` | Factures créées dans l'application, devis, téléphone des clients. |
 | `0007_rappel_echeance_rib.sql` | Rappel la veille de l'échéance, RIB de l'entreprise. |
+| `0008_echeancier.sql` | Échéancier d'une facture payée en plusieurs fois. |
 
 Un changement de schéma = un nouveau script numéroté, jamais la modification d'un script déjà exécuté.
 
@@ -21,7 +22,7 @@ Un changement de schéma = un nouveau script numéroté, jamais la modification 
 | Table | Rôle |
 | --- | --- |
 | `clients` | Nom, e-mail, téléphone. |
-| `factures` | Numéro, montant, émission, échéance, statut, brouillon, pause ou arrêt des relances. |
+| `factures` | Numéro, montant, émission, échéance en cours, échéancier (`jsonb`, facultatif), statut, brouillon, pause ou arrêt des relances. |
 | `devis` | Lignes, validité, statut, facture issue du devis. |
 | `paiements` | Paiements d'une facture (plusieurs possibles), numéro de reçu. |
 | `relances` | Niveau, statut, date prévue, texte, origine du texte (IA, modèle, utilisateur). |

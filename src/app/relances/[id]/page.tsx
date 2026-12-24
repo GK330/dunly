@@ -8,6 +8,7 @@ import PiecesJointesRelance from "@/components/PiecesJointesRelance";
 import {
   chargerContexteRelance,
   composerRelance,
+  montantEchu,
   reglementAffiche,
   valeursDepuisBase,
 } from "@/lib/contexte-relance";
@@ -97,7 +98,7 @@ export default async function DetailRelance({ params }: { params: Promise<{ id: 
           contenu={relance.contenu}
           niveau={relance.niveau}
           valeurs={valeursDepuisBase(facture)}
-          reglement={reglementAffiche(contexte.reglement)}
+          reglement={reglementAffiche(contexte.reglement, montantEchu(facture, contexte.reglement))}
           signature={signatureRelances(parametres)}
           origine={relance.origine_contenu ? ORIGINES[relance.origine_contenu] : null}
           actions={

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import EditeurEcheancier, { type TrancheSaisie } from "@/components/EditeurEcheancier";
 import { ajouterJours, formaterMontant } from "@/lib/facture";
 import { LIGNES_MAX, totalLigne, type TypeDocument } from "@/lib/lignes";
 import { formaterEuros } from "@/lib/paiements";
@@ -63,13 +64,18 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
     { cle: 1, designation: "", quantite: "1", prix_unitaire: "" },
   ]);
   const [prochaineCle, setProchaineCle] = useState(2);
+  // Facture payée en plusieurs fois (null : en une fois ; toujours null pour un devis)
+  const [echeancier, setEcheancier] = useState<TrancheSaisie[] | null>(null);
   const [action, setAction] = useState<"apercu" | "creation" | null>(null);
 
   const total = lignes.reduce((somme, ligne) => somme + montantLigne(ligne), 0);
   const lignesCompletes = lignes.every(
     (ligne) => ligne.designation.trim() !== "" && montantLigne(ligne) > 0
   );
-  const pret = clientId !== "" && emisLe !== "" && limite !== "" && lignesCompletes && total > 0;
+  const datesCompletes = echeancier
+    ? echeancier.every((tranche) => tranche.date !== "" && tranche.montant.trim() !== "")
+    : limite !== "";
+  const pret = clientId !== "" && emisLe !== "" && datesCompletes && lignesCompletes && total > 0;
 
   function modifierLigne(cle: number, champ: keyof Omit<LigneSaisie, "cle">, valeur: string) {
     setLignes((precedentes) =>
@@ -92,7 +98,9 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
       numero,
       objet,
       emis_le: emisLe,
-      limite,
+      // Paiement en plusieurs fois : l'échéance est la première de l'échéancier
+      limite: echeancier?.[0]?.date ?? limite,
+      echeancier: echeancier ?? [],
       lignes: lignes.map(({ designation, quantite, prix_unitaire }) => ({
         designation,
         quantite,
@@ -226,20 +234,22 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
             required
           />
         </div>
-        <div>
-          <label htmlFor="doc-limite" className="block font-medium">
-            {textes.limite}
-          </label>
-          <input
-            id="doc-limite"
-            type="date"
-            value={limite}
-            min={emisLe}
-            onChange={(e) => setLimite(e.target.value)}
-            className="champ mt-1"
-            required
-          />
-        </div>
+        {!echeancier && (
+          <div>
+            <label htmlFor="doc-limite" className="block font-medium">
+              {textes.limite}
+            </label>
+            <input
+              id="doc-limite"
+              type="date"
+              value={limite}
+              min={emisLe}
+              onChange={(e) => setLimite(e.target.value)}
+              className="champ mt-1"
+              required
+            />
+          </div>
+        )}
 
         <div>
           <label htmlFor="doc-numero" className="block font-medium">
@@ -333,6 +343,25 @@ export default function EditeurDocument({ type, clients, clientInitial, aujourdh
           <Plus className="size-4" aria-hidden /> Ajouter une ligne
         </button>
       </section>
+
+      {type === "facture" && (
+        <section className="carte p-5">
+          <h2 className="font-titre text-lg font-semibold">Paiement</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            Le client paie en plusieurs fois ? Indiquez chaque échéance : elles figurent sur le PDF,
+            et le rappel comme les relances suivent l’échéance en cours.
+          </p>
+          <div className="mt-3">
+            <EditeurEcheancier
+              valeur={echeancier}
+              onChange={setEcheancier}
+              montantTotal={total}
+              premiereDate={limite}
+              prefixe="document-echeancier"
+            />
+          </div>
+        </section>
+      )}
 
       {/* Total et actions : toujours visibles en bas de l'écran pendant la saisie */}
       <section className="carte sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 shadow-lg md:bottom-3 md:gap-4 md:p-5">

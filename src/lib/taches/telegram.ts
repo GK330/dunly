@@ -1,4 +1,5 @@
 import "server-only";
+import { lireEcheancierStocke, montantExigible } from "@/lib/echeancier";
 import { ajouterJours, aujourdhuiParis, statutAffiche } from "@/lib/facture";
 import type { ClientAdmin } from "@/lib/supabase/admin";
 import { calculerIndicateurs } from "@/lib/tableau-de-bord";
@@ -49,7 +50,7 @@ async function chargerDonneesResume(
   const [factures, paiements, relances] = await Promise.all([
     supabase
       .from("factures")
-      .select("id, montant_ttc, statut, brouillon, echeance")
+      .select("id, montant_ttc, statut, brouillon, echeance, echeancier")
       .eq("user_id", userId),
     supabase.from("paiements").select("facture_id, montant, paye_le").eq("user_id", userId),
     supabase
@@ -78,11 +79,16 @@ async function chargerDonneesResume(
     if (statutAffiche(facture, aujourdhui) !== "en_attente") continue;
     if (!facture.echeance || facture.echeance > limite) continue;
 
-    const reste = Number(facture.montant_ttc ?? 0) - (regle.get(facture.id) ?? 0);
-    if (reste <= 0) continue;
+    const dejaRegle = regle.get(facture.id) ?? 0;
+    // Paiement en plusieurs fois : seul le montant de l'échéance en cours est attendu cette semaine
+    const tranches = lireEcheancierStocke(facture.echeancier);
+    const attendu = tranches
+      ? montantExigible(tranches, dejaRegle, facture.echeance)
+      : Number(facture.montant_ttc ?? 0) - dejaRegle;
+    if (attendu <= 0) continue;
 
     nombreEcheancesSemaine++;
-    echeancesSemaine += reste;
+    echeancesSemaine += attendu;
   }
 
   return {

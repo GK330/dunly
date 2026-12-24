@@ -8,6 +8,16 @@
 
 Sans échéance sur la facture, l'échéance est fixée à 30 jours après l'émission.
 
+## Paiement en plusieurs fois
+
+Une facture peut se payer en **2 à 12 échéances**, chacune avec sa date et son montant ([ADR-0018](../adr/0018-echeancier-dans-la-facture.md)) :
+
+1. Les dates se suivent, sans doublon ; la première n'est pas avant la date d'émission.
+2. La somme des échéances est exactement le montant TTC. « Répartir en parts égales » arrondit au franc, le reste va à la dernière échéance.
+3. Les paiements couvrent les échéances **dans l'ordre**. L'**échéance en cours** est la première qui n'est pas entièrement couverte : c'est elle qui fait foi pour le statut, le rappel et les relances.
+4. Quand un paiement solde l'échéance en cours, la suivante devient l'échéance en cours ; si ce paiement est supprimé, l'échéance précédente redevient l'échéance en cours.
+5. Le PDF d'une facture créée dans l'application liste les échéances, et l'e-mail d'envoi les rappelle.
+
 ## Numérotation
 
 | Document | Format | Règle |
@@ -27,8 +37,8 @@ Tous les montants sont en francs CFA, **sans centimes** : chaque ligne est arron
 | Statut affiché | Condition |
 | --- | --- |
 | À vérifier | Facture déposée dont la lecture n'est pas encore validée (brouillon). |
-| En attente | Non soldée, échéance non passée. |
-| En retard | Non soldée, échéance passée. |
+| En attente | Non soldée, échéance (en cours) non passée. |
+| En retard | Non soldée, échéance (en cours) passée. |
 | Payée | Soldée. |
 
 ## Statuts d'un devis

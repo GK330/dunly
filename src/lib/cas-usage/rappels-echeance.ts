@@ -1,3 +1,4 @@
+import { echeanceEnCours, lireEcheancierStocke, montantExigible } from "@/lib/echeancier";
 import type { Email } from "@/lib/email";
 import { nomFichierFacture } from "@/lib/envoi-facture";
 import { ajouterJours, formaterDate, formaterMontant } from "@/lib/facture";
@@ -17,6 +18,8 @@ export type FactureARappeler = {
   objet: string | null;
   montant_ttc: number;
   echeance: string;
+  // Paiement en plusieurs fois : la date « echeance » est celle de l'échéance en cours
+  echeancier?: unknown;
   fichier_chemin: string | null;
   rappel_echeance_envoye_le: string | null;
   clients: { nom: string | null; email: string | null } | null;
@@ -125,6 +128,18 @@ export async function envoyerRappels(
       continue;
     }
 
+    // Paiement en plusieurs fois : le rappel porte sur l'échéance en cours et son montant
+    const tranches = lireEcheancierStocke(facture.echeancier);
+    const enCours = tranches ? echeanceEnCours(tranches, reglement.regle) : null;
+    const tranche =
+      tranches && enCours
+        ? {
+            rang: enCours.rang,
+            nombre: tranches.length,
+            aRegler: formaterMontant(montantExigible(tranches, reglement.regle, facture.echeance)),
+          }
+        : null;
+
     const precedent = facture.rappel_echeance_envoye_le;
     const reservee = await depot.reserver(facture.id, {
       maintenant: maintenant(),
@@ -145,6 +160,7 @@ export async function envoyerRappels(
           reglement.regle > 0
             ? { dejaRegle: formaterMontant(reglement.regle), resteAPayer: formaterMontant(reglement.reste) }
             : null,
+        tranche,
         avecFacture: Boolean(facture.fichier_chemin),
         avecRib: Boolean(parametres.rib_chemin),
         signature: signatureRelances(parametres),
