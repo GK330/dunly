@@ -104,6 +104,8 @@ describe("résumé du matin", () => {
     nombreEnRetard: 0,
     enRetard: 0,
     nombreAValider: 0,
+    nombreEcheancesAujourdhui: 0,
+    echeancesAujourdhui: 0,
     nombreEcheancesSemaine: 0,
     echeancesSemaine: 0,
     encaisseCeMois: 150000,
@@ -127,6 +129,13 @@ describe("résumé du matin", () => {
     expect(resume).toContain("1 relance à valider");
     expect(resume).toContain("1 échéance dans les 7 jours");
     expect(resume).toContain("Encaissé ce mois-ci");
+  });
+
+  it("signale à part une échéance qui tombe aujourd'hui", () => {
+    const resume = composerResume({ ...vide, nombreEcheancesAujourdhui: 1, echeancesAujourdhui: 28250 });
+
+    expect(resume).toContain("1 échéance aujourd’hui : 28\u202f250 FCFA");
+    expect(resume).not.toContain("dans les 7 jours");
   });
 
   it("ne renvoie pas un point identique au dernier envoyé", () => {

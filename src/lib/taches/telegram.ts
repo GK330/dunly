@@ -72,6 +72,8 @@ async function chargerDonneesResume(
   }
 
   const limite = ajouterJours(aujourdhui, 7);
+  let nombreEcheancesAujourdhui = 0;
+  let echeancesAujourdhui = 0;
   let nombreEcheancesSemaine = 0;
   let echeancesSemaine = 0;
 
@@ -87,14 +89,22 @@ async function chargerDonneesResume(
       : Number(facture.montant_ttc ?? 0) - dejaRegle;
     if (attendu <= 0) continue;
 
-    nombreEcheancesSemaine++;
-    echeancesSemaine += attendu;
+    // Une échéance du jour est signalée à part : « dans les 7 jours » serait trompeur
+    if (facture.echeance === aujourdhui) {
+      nombreEcheancesAujourdhui++;
+      echeancesAujourdhui += attendu;
+    } else {
+      nombreEcheancesSemaine++;
+      echeancesSemaine += attendu;
+    }
   }
 
   return {
     nombreEnRetard: indicateurs.nombreEnRetard,
     enRetard: indicateurs.enRetard,
     nombreAValider: relances.count ?? 0,
+    nombreEcheancesAujourdhui,
+    echeancesAujourdhui,
     nombreEcheancesSemaine,
     echeancesSemaine,
     encaisseCeMois: indicateurs.encaisseCeMois,

@@ -136,6 +136,9 @@ export type DonneesResume = {
   nombreEnRetard: number;
   enRetard: number;
   nombreAValider: number;
+  // Échéances du jour, puis celles des 7 jours suivants (sans celles du jour)
+  nombreEcheancesAujourdhui: number;
+  echeancesAujourdhui: number;
   nombreEcheancesSemaine: number;
   echeancesSemaine: number;
   encaisseCeMois: number;
@@ -158,6 +161,12 @@ export function composerResume(donnees: DonneesResume): string | null {
   if (donnees.nombreAValider > 0) {
     lignes.push(
       `✍️ ${pluriel(donnees.nombreAValider, "relance")} à valider`
+    );
+  }
+
+  if (donnees.nombreEcheancesAujourdhui > 0) {
+    lignes.push(
+      `⏰ ${pluriel(donnees.nombreEcheancesAujourdhui, "échéance")} aujourd’hui : ${formaterMontant(donnees.echeancesAujourdhui)}`
     );
   }
 
