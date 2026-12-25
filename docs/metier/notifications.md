@@ -6,7 +6,7 @@ L'utilisateur est prévenu sur deux canaux : par **e-mail** (équipe uniquement)
 | --- | --- | --- |
 | Relance prête ou prévue | Facture, client, montant, niveau, aperçu du message | Bouton « Valider » (et envoi immédiat si la date est atteinte) |
 | Réponse d'un client | Client, facture, catégorie proposée, action appliquée | Liens vers la réponse et la facture |
-| Point du matin | Factures en retard, relances à valider, échéances des 7 jours, encaissé du mois | Liens vers le tableau de bord et les relances |
+| Point du matin | Factures en retard, relances à valider, échéances du jour, échéances des 7 jours suivants, encaissé du mois | Liens vers le tableau de bord et les relances |
 
 Règles :
 
